@@ -106,6 +106,8 @@ SEO_PRICE_CURRENCY = os.environ.get('SEO_PRICE_CURRENCY') or None
 
 SEO_SOCIAL_LINKS = env_list('SEO_SOCIAL_LINKS', [])
 
+BOT_API_TOKEN = os.environ.get('BOT_API_TOKEN', '')
+
 # Exchange rate settings
 NETARZ_TOKEN = os.environ.get('NETARZ_TOKEN') or None
 
