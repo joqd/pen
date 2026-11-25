@@ -1,5 +1,6 @@
 from django.urls import path
 
+from .views.metatag_create_view import BotMetaTagCreateView
 from .views.site_schema_view import SiteSchemaView
 from .views.sitemap_view import (
     CategorySitemapView,
@@ -14,4 +15,5 @@ urlpatterns = [
     path('sitemap/products/', ProductSitemapView.as_view()),
     path('sitemap/collections/', CollectionSitemapView.as_view()),
     path('sitemap/categories/', CategorySitemapView.as_view()),
+    path('bot/metatags/', BotMetaTagCreateView.as_view()),
 ]
