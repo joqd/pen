@@ -1,10 +1,56 @@
+import base64
+import binascii
+import io
+import uuid
+
+from django.core.files.base import ContentFile
 from django.db import transaction
 from django.utils import timezone
 from django.utils.text import slugify
+from PIL import Image
 from rest_framework import serializers
 
-from ..models import Category, Collection, Product, ProductSize, ProductVariant
+from ..models import Category, Collection, Product, ProductImage, ProductSize, ProductVariant
 from ..models.product_model import ProductStatus
+
+
+class Base64ImageField(serializers.ImageField):
+    """Accepts a base64 string or a data URI ("data:image/png;base64,...")."""
+
+    MAX_BYTES = 5 * 1024 * 1024
+
+    def to_internal_value(self, data):
+        if isinstance(data, str):
+            if ';base64,' in data:
+                data = data.split(';base64,', 1)[1]
+            try:
+                raw = base64.b64decode(data, validate=True)
+            except (binascii.Error, ValueError):
+                self.fail('invalid_image')
+
+            if len(raw) > self.MAX_BYTES:
+                raise serializers.ValidationError('Image is too large (max 5MB).')
+
+            try:
+                with Image.open(io.BytesIO(raw)) as img:
+                    fmt = (img.format or '').lower()
+            except Exception:
+                self.fail('invalid_image')
+
+            ext = 'jpg' if fmt == 'jpeg' else fmt
+            data = ContentFile(raw, name=f'{uuid.uuid4().hex}.{ext}')
+
+        return super().to_internal_value(data)
+
+
+class ProductImageCreateSerializer(serializers.ModelSerializer):
+    image = Base64ImageField()
+    alt_text = serializers.CharField(max_length=255, required=False, allow_blank=True)
+
+    class Meta:
+        model = ProductImage
+        fields = ['id', 'image', 'media_kind', 'caption', 'alt_text', 'is_primary']
+        read_only_fields = ['id']
 
 
 class ProductVariantCreateSerializer(serializers.ModelSerializer):
@@ -30,6 +76,7 @@ class ProductCreateSerializer(serializers.ModelSerializer):
     category = serializers.PrimaryKeyRelatedField(queryset=Category.objects.all(), required=False, allow_null=True)
     collections = serializers.PrimaryKeyRelatedField(queryset=Collection.objects.all(), many=True, required=False)
     variants = ProductVariantCreateSerializer(many=True, required=False)
+    images = ProductImageCreateSerializer(many=True, required=False)
 
     class Meta:
         model = Product
@@ -44,6 +91,7 @@ class ProductCreateSerializer(serializers.ModelSerializer):
             'status',
             'featured',
             'variants',
+            'images',
         ]
         read_only_fields = ['id']
 
@@ -57,6 +105,11 @@ class ProductCreateSerializer(serializers.ModelSerializer):
         if len(sizes) != len(set(sizes)):
             raise serializers.ValidationError('Each size can only be used once per product.')
         return variants
+
+    def validate_images(self, images):
+        if sum(1 for i in images if i.get('is_primary')) > 1:
+            raise serializers.ValidationError('Only one image can be primary.')
+        return images
 
     @staticmethod
     def _unique_slug(title):
@@ -72,6 +125,7 @@ class ProductCreateSerializer(serializers.ModelSerializer):
     def create(self, validated_data):
         variants_data = validated_data.pop('variants', [])
         collections = validated_data.pop('collections', [])
+        images_data = validated_data.pop('images', [])
 
         if not validated_data.get('slug'):
             validated_data['slug'] = self._unique_slug(validated_data['title'])
@@ -85,5 +139,15 @@ class ProductCreateSerializer(serializers.ModelSerializer):
 
         for variant_data in variants_data:
             ProductVariant.objects.create(product=product, **variant_data)
+
+        has_primary = any(i.get('is_primary') for i in images_data)
+        for index, image_data in enumerate(images_data):
+            if not image_data.get('alt_text'):
+                image_data['alt_text'] = product.title  # alt_text is required on the model
+            kind = image_data.get('media_kind', ProductImage.MediaKind.GALLERY)
+            if not has_primary and kind == ProductImage.MediaKind.GALLERY:
+                image_data['is_primary'] = True  # first gallery image becomes primary
+                has_primary = True
+            ProductImage.objects.create(product=product, sort_order=index, **image_data)
 
         return product
