@@ -4,7 +4,7 @@ from rest_framework import serializers
 from apps.catalog.models import Category, Collection
 
 from ..models.post_model import Post, PostMedia
-from ..serializers.product_create_serializer import Base64ImageField
+from apps.catalog.serializers.product_create_serializer import Base64ImageField
 
 
 class PostMediaCreateSerializer(serializers.ModelSerializer):
