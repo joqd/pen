@@ -1,12 +1,10 @@
 starboy.ir {
     handle /torob_api/* {
-        reverse_proxy 127.0.0.1:8000 {
-            header_up Host {host}
-        }
+        redir https://api.starboy.ir/api{uri} 308
     }
 
     handle {
-        reverse_proxy 127.0.0.1:3000
+        reverse_proxy 127.0.0.1:3010
     }
 }
 
