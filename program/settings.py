@@ -100,6 +100,8 @@ PENDING_TRANSACTION_TIMEOUT_MINUTES = 20
 # Seo settings
 SITE_URL = os.environ.get('SITE_URL') or None
 
+# TOROB_PUBLIC_KEY = (BASE_DIR / 'keys' / 'torob_public.pem').read_text()
+
 SITE_NAME = os.environ.get('SITE_NAME') or None
 
 SEO_PRICE_CURRENCY = os.environ.get('SEO_PRICE_CURRENCY') or None

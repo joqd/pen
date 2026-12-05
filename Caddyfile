@@ -1,0 +1,19 @@
+starboy.ir {
+    handle /torob_api/* {
+        reverse_proxy 127.0.0.1:8000 {
+            header_up Host {host}
+        }
+    }
+
+    handle {
+        reverse_proxy 127.0.0.1:3000
+    }
+}
+
+api.starboy.ir {
+    request_body {
+        max_size 50MB
+    }
+
+    reverse_proxy 127.0.0.1:8000
+}

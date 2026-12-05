@@ -1,6 +1,8 @@
 from django.urls import include, path
 from rest_framework.routers import DefaultRouter
 
+from apps.catalog.views.torob_view import TorobProductsView
+
 from .views import CategoryViewSet, CollectionViewSet, ProductViewSet, ReviewViewSet
 from .views.audio_view import (
     AudioListView,
@@ -26,4 +28,5 @@ urlpatterns = [
     path('audios/random/', RandomAudioView.as_view(), name='audio-random'),
     path('audios/<int:pk>/next/', NextAudioView.as_view(), name='audio-next'),
     path('audios/<int:pk>/previous/', PreviousAudioView.as_view(), name='audio-previous'),
+    path('torob_api/v3/products', TorobProductsView.as_view(), name='torob-products'),
 ]
