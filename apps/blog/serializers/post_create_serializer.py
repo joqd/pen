@@ -2,9 +2,9 @@ from django.db import transaction
 from rest_framework import serializers
 
 from apps.catalog.models import Category, Collection
+from apps.catalog.serializers.product_create_serializer import Base64ImageField
 
 from ..models.post_model import Post, PostMedia
-from apps.catalog.serializers.product_create_serializer import Base64ImageField
 
 
 class PostMediaCreateSerializer(serializers.ModelSerializer):

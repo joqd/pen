@@ -8,6 +8,7 @@ class Gateway(models.Model):
         ZARINPAL = 'zarinpal', _('zarinpal')
         ZIBAL = 'zibal', _('zibal')
         DIGIPAY = 'digipay', _('digipay')
+        TOROBPAY = 'torobpay', _('torobpay')
 
     title = models.CharField(_('title'), max_length=100, unique=True)
     badge = models.FileField(_('badge'), upload_to='payment-badges', blank=True, null=True)

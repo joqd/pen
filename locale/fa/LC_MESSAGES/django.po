@@ -831,3 +831,54 @@ msgstr "قیمت قبل به دلار"
 
 msgid "collections list"
 msgstr "لیست کالکشن‌ها"
+
+msgid "Authentication or amount data is missing."
+msgstr "اطلاعات احراز هویت یا مبلغ ارسال نشده است."
+
+msgid "The submitted data is invalid."
+msgstr "داده‌های ارسال‌شده معتبر نیستند."
+
+msgid "The payment token is invalid."
+msgstr "توکن پرداخت نامعتبر است."
+
+msgid "No order was found for this token."
+msgstr "سفارشی با این توکن یافت نشد."
+
+msgid "Orders with a discount code cannot be modified."
+msgstr "سفارش‌های دارای کد تخفیف قابل ویرایش نیستند."
+
+msgid "Username or password is missing."
+msgstr "نام کاربری یا رمز عبور ارسال نشده است."
+
+msgid "This token does not belong to this merchant."
+msgstr "این توکن متعلق به این پذیرنده نیست."
+
+msgid "The order state does not allow this operation."
+msgstr "وضعیت سفارش اجازه‌ی این عملیات را نمی‌دهد."
+
+msgid "More than 30 minutes have passed since the payment."
+msgstr "بیش از ۳۰ دقیقه از زمان پرداخت گذشته است."
+
+msgid "The merchant account is inactive."
+msgstr "حساب پذیرنده غیرفعال است."
+
+msgid "Unknown error returned by TorobPay."
+msgstr "خطای نامشخص از سمت ترب‌پی."
+
+msgid "The paid amount does not match the transaction amount."
+msgstr "مبلغ پرداخت‌شده با مبلغ تراکنش مطابقت ندارد."
+
+msgid "The payment could not be verified."
+msgstr "پرداخت تایید نشد."
+
+msgid "This order is no longer payable."
+msgstr "این سفارش دیگر قابل پرداخت نیست."
+
+msgid "Could not reach the payment gateway. Please try again."
+msgstr "اتصال به درگاه پرداخت برقرار نشد. لطفاً دوباره تلاش کنید."
+
+msgid "No matching transaction was found."
+msgstr "تراکنش مطابقی یافت نشد."
+
+msgid "torobpay"
+msgstr "ترب‌پی"

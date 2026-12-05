@@ -1,26 +1,10 @@
-"""
-Business logic for taking an already-created Order through payment.
-
-NOTE: Order creation itself (turning a Cart into an Order + reserving
-stock) intentionally does NOT live here anymore - it lives in
-`checkout_service.create_order_from_cart`, which is the concurrency-safe
-(SELECT ... FOR UPDATE) implementation. This module used to have its own,
-weaker, duplicate copy of that logic (no row locking, no item snapshot on
-some fields); that duplication was a real bug risk (the two copies could
-silently drift apart) and has been removed in favor of a single source of
-truth. This module now only deals with the *payment* side: starting a
-gateway payment attempt and processing the gateway's callback.
-
-NOTE on imports: adjust these to match your actual app layout. This file
-assumes Gateway/Order/PaymentTransaction are importable from
-`apps.orders.models`.
-"""
-
 import logging
+from datetime import timedelta
 
 from django.conf import settings
 from django.db import transaction
 from django.utils import timezone
+from django.utils.translation import gettext_lazy as _
 
 from apps.orders.models import Gateway, Order, PaymentTransaction
 from apps.orders.services.checkout_service import finalize_paid_order
@@ -30,83 +14,122 @@ from apps.payments.adapters.registery import get_adapter
 logger = logging.getLogger(__name__)
 
 PENDING_TRANSACTION_TIMEOUT_MINUTES = getattr(settings, 'PENDING_TRANSACTION_TIMEOUT_MINUTES', 20)
-
-# All amounts in our own models (Order.total_amount, PaymentTransaction.amount)
-# are stored in Toman, but every gateway adapter (Zarinpal, Aqaye Pardakht,
-# ...) expects/returns amounts in Rial - the smaller unit, worth 1/10th of a
-# Toman. Any amount crossing the boundary into `adapter.request_payment` /
-# `adapter.verify_payment` must be converted first, or we underpay/underverify
-# by a factor of 10 at the gateway while our own DB stays correct in Toman.
 TOMAN_TO_RIAL = 10
 
 
 class PaymentCreationError(Exception):
-    """Raised when a payment attempt can't be started (order not payable, gateway failure, ...)."""
+    pass
 
 
-@transaction.atomic
-def create_payment_transaction(*, order: Order, gateway: Gateway, request) -> tuple[PaymentTransaction, str]:
-    """
-    Start a fresh payment attempt for `order` against `gateway`.
+def _is_torobpay(gateway):
+    return gateway.origin == Gateway.Origin.TOROBPAY
 
-    - Rejects orders that are no longer payable (already paid / expired) -
-      checked again here under a row lock, not just relying on whatever
-      the caller believed.
-    - Any previous PENDING transaction for this order is canceled first
-      (see below) instead of being reused, so this never collides with
-      `unique_pending_transaction_per_order`.
-    - Delegates the actual gateway call to `get_adapter(gateway)`, so this
-      function has zero gateway-specific logic.
-    - Because each Order has its own independent `PaymentTransaction`
-      history, a user can have several PENDING_PAYMENT orders at once and
-      pay them off in any order/tab - there is no longer a single "the
-      current order" concept anywhere in this flow.
 
-    Returns (transaction, redirect_url). Raises PaymentCreationError on
-    any business-rule violation or gateway-side failure.
-    """
-    order = Order.objects.select_for_update().get(pk=order.pk)
+def _payment_token(payment_transaction):
+    return (payment_transaction.raw_response or {}).get('paymentToken', '')
 
-    if not order.is_payable:
-        raise PaymentCreationError('This order is no longer payable (already paid or expired).')
 
-    # Cancel any PENDING transaction left over from an earlier attempt
-    # (buyer closed the gateway tab, switched gateways, retried, ...)
-    # before opening a new one. We never try to "resume" the old one: its
-    # authority belongs to a specific gateway/session that may already be
-    # gone, and each adapter builds its redirect URL differently (some
-    # can't reconstruct one from just an authority at all), so reusing it
-    # is unsafe in general - a fresh `request_payment()` call is the only
-    # thing guaranteed to work for every gateway.
-    order.transactions.filter(status=PaymentTransaction.Status.PENDING).update(
-        status=PaymentTransaction.Status.CANCELED,
-        updated_at=timezone.now(),
-    )
+def _merge_raw_response(payment_transaction, key, data):
+    raw = dict(payment_transaction.raw_response or {})
+    raw[key] = data
+    payment_transaction.raw_response = raw
 
+
+def _request_extra_kwargs(*, order, gateway, transaction_id):
+    if not _is_torobpay(gateway):
+        return {}
+
+    address = order.address
+    phone = getattr(order.user, 'phone', '') or address.phone
+
+    return {
+        'order_id': transaction_id,
+        'address': address.address_line,
+        'postal_code': address.postal_code,
+        'customer_name': address.recipient_name,
+        'city': address.city.name,
+        'province': address.province.name,
+        'phone_registration': phone,
+    }
+
+
+def _verify_extra_kwargs(payment_transaction):
+    if not _is_torobpay(payment_transaction.gateway):
+        return {}
+    return {'payment_token': _payment_token(payment_transaction)}
+
+
+def _revert_if_supported(payment_transaction):
+    if not _is_torobpay(payment_transaction.gateway):
+        return
+
+    adapter = get_adapter(payment_transaction.gateway)
+    try:
+        response = adapter.revert_payment(payment_token=_payment_token(payment_transaction))
+    except GatewayAdapterError as exc:
+        logger.warning('TorobPay revert failed for transaction %s: %s', payment_transaction.pk, exc)
+        _merge_raw_response(payment_transaction, 'revert_error', str(exc))
+        return
+
+    _merge_raw_response(payment_transaction, 'revert', response)
+
+
+def is_gateway_available_for_order(*, order, gateway):
     adapter = get_adapter(gateway)
+    if not hasattr(adapter, 'is_eligible'):
+        return True
 
-    payment_transaction = PaymentTransaction.objects.create(
-        order=order,
-        gateway=gateway,
-        amount=order.total_amount,
-        expires_at=timezone.now() + timezone.timedelta(minutes=PENDING_TRANSACTION_TIMEOUT_MINUTES),
-    )
+    try:
+        return adapter.is_eligible(amount=order.total_amount * TOMAN_TO_RIAL)
+    except GatewayAdapterError as exc:
+        logger.warning('Eligibility check failed for gateway %s: %s', gateway.origin, exc)
+        return False
 
+
+def create_payment_transaction(*, order, gateway, request):
+    with transaction.atomic():
+        order = (
+            Order.objects.select_for_update()
+            .select_related('user', 'address__city', 'address__province')
+            .get(pk=order.pk)
+        )
+
+        if not order.is_payable:
+            raise PaymentCreationError(_('This order is no longer payable.'))
+
+        order.transactions.filter(status=PaymentTransaction.Status.PENDING).update(
+            status=PaymentTransaction.Status.CANCELED,
+            updated_at=timezone.now(),
+        )
+
+        payment_transaction = PaymentTransaction.objects.create(
+            order=order,
+            gateway=gateway,
+            amount=order.total_amount,
+            expires_at=timezone.now() + timedelta(minutes=PENDING_TRANSACTION_TIMEOUT_MINUTES),
+        )
+
+    transaction_id = f'{order.order_number}-{payment_transaction.pk}'
     callback_url = request.build_absolute_uri(f'/api/payments/callback/{gateway.origin}/')
+    mobile = getattr(order.user, 'phone', '') or ''
+    adapter = get_adapter(gateway)
 
     try:
         result = adapter.request_payment(
             amount=payment_transaction.amount * TOMAN_TO_RIAL,
             callback_url=callback_url,
             description=f'Payment for order {order.order_number}',
-            mobile=getattr(order.user, 'phone', '') or '',
+            mobile=mobile,
+            **_request_extra_kwargs(order=order, gateway=gateway, transaction_id=transaction_id),
         )
     except GatewayAdapterError as exc:
-        payment_transaction.status = PaymentTransaction.Status.FAILED
-        payment_transaction.raw_response = {'error': str(exc)}
-        payment_transaction.save(update_fields=['status', 'raw_response', 'updated_at'])
+        PaymentTransaction.objects.filter(pk=payment_transaction.pk).update(
+            status=PaymentTransaction.Status.FAILED,
+            raw_response={'error': str(exc)},
+            updated_at=timezone.now(),
+        )
         logger.warning('Payment request failed for order %s: %s', order.order_number, exc)
-        raise PaymentCreationError('Could not reach the payment gateway. Please try again.') from exc
+        raise PaymentCreationError(_('Could not reach the payment gateway. Please try again.')) from exc
 
     payment_transaction.authority = result.authority
     payment_transaction.raw_response = result.raw_response
@@ -116,25 +139,7 @@ def create_payment_transaction(*, order: Order, gateway: Gateway, request) -> tu
 
 
 @transaction.atomic
-def handle_payment_callback(*, gateway_origin: str, authority: str, gateway_status: str) -> PaymentTransaction:
-    """
-    Process a gateway's redirect-back callback
-    (e.g. Zarinpal's `?Authority=...&Status=OK|NOK`).
-
-    Idempotent by design: if the transaction has already left the PENDING
-    state (a previous call already resolved it), it's returned unchanged
-    without calling the gateway's verify endpoint again - gateways
-    sometimes hit the callback more than once, and users refresh the
-    result page, so this must never double-charge or double-verify.
-
-    On a verified success, this also converts the order's stock
-    *reservation* into a real deduction via `finalize_paid_order` -
-    previously this step was missing here, which meant `reserved_stock`
-    was incremented at order-creation time but never released/converted
-    after a successful payment, silently corrupting inventory numbers
-    over time. Fixed by locking + finalizing the order in the same
-    transaction as the status flip, so a crash here rolls back atomically.
-    """
+def handle_payment_callback(*, gateway_origin, authority, gateway_status):
     try:
         payment_transaction = (
             PaymentTransaction.objects.select_for_update()
@@ -142,7 +147,7 @@ def handle_payment_callback(*, gateway_origin: str, authority: str, gateway_stat
             .get(authority=authority, gateway__origin=gateway_origin)
         )
     except PaymentTransaction.DoesNotExist as exc:
-        raise PaymentCreationError('No matching transaction was found for this authority.') from exc
+        raise PaymentCreationError(_('No matching transaction was found.')) from exc
 
     if payment_transaction.status != PaymentTransaction.Status.PENDING:
         return payment_transaction
@@ -155,39 +160,53 @@ def handle_payment_callback(*, gateway_origin: str, authority: str, gateway_stat
     adapter = get_adapter(payment_transaction.gateway)
 
     try:
-        result = adapter.verify_payment(authority=authority, amount=payment_transaction.amount * TOMAN_TO_RIAL)
-        if settings.DEBUG and not result.success:
-            logger.warning(
-                'Aqaye Pardakht verify failed: code=%s message=%s raw=%s',
-                result.error_code,
-                result.error_message,
-                result.raw_response,
-            )
+        result = adapter.verify_payment(
+            authority=authority,
+            amount=payment_transaction.amount * TOMAN_TO_RIAL,
+            **_verify_extra_kwargs(payment_transaction),
+        )
     except GatewayAdapterError as exc:
         payment_transaction.status = PaymentTransaction.Status.FAILED
-        payment_transaction.raw_response = {'error': str(exc)}
+        _merge_raw_response(payment_transaction, 'error', str(exc))
+        _revert_if_supported(payment_transaction)
         payment_transaction.save(update_fields=['status', 'raw_response', 'updated_at'])
         logger.warning('Payment verify failed for transaction %s: %s', payment_transaction.pk, exc)
         return payment_transaction
 
-    payment_transaction.raw_response = result.raw_response
     payment_transaction.verified_at = timezone.now()
+    _merge_raw_response(payment_transaction, 'verify', result.raw_response)
 
-    if result.success:
-        payment_transaction.status = PaymentTransaction.Status.SUCCESS
-        payment_transaction.ref_id = result.ref_id
-        payment_transaction.save(update_fields=['status', 'ref_id', 'raw_response', 'verified_at', 'updated_at'])
-
-        # Lock the order row itself (not just the transaction) before
-        # touching stock/status, since other flows (admin cancel, expiry
-        # sweep) also mutate the same order under a row lock.
-        order = Order.objects.select_for_update().get(pk=payment_transaction.order_id)
-        finalize_paid_order(order)
-        order.status = Order.Status.PAID
-        order.paid_at = timezone.now()
-        order.save(update_fields=['status', 'paid_at', 'updated_at'])
-    else:
+    if not result.success:
+        logger.warning(
+            'Payment verify rejected for transaction %s: code=%s message=%s',
+            payment_transaction.pk,
+            result.error_code,
+            result.error_message,
+        )
         payment_transaction.status = PaymentTransaction.Status.FAILED
+        _revert_if_supported(payment_transaction)
         payment_transaction.save(update_fields=['status', 'raw_response', 'verified_at', 'updated_at'])
+        return payment_transaction
 
+    payment_transaction.status = PaymentTransaction.Status.SUCCESS
+    payment_transaction.ref_id = result.ref_id
+    payment_transaction.save(update_fields=['status', 'ref_id', 'raw_response', 'verified_at', 'updated_at'])
+
+    order = Order.objects.select_for_update().get(pk=payment_transaction.order_id)
+    finalize_paid_order(order)
+    order.status = Order.Status.PAID
+    order.paid_at = timezone.now()
+    order.save(update_fields=['status', 'paid_at', 'updated_at'])
+
+    return payment_transaction
+
+
+def settle_payment_transaction(payment_transaction):
+    if not _is_torobpay(payment_transaction.gateway):
+        return payment_transaction
+
+    adapter = get_adapter(payment_transaction.gateway)
+    response = adapter.settle_payment(payment_token=_payment_token(payment_transaction))
+    _merge_raw_response(payment_transaction, 'settle', response)
+    payment_transaction.save(update_fields=['raw_response', 'updated_at'])
     return payment_transaction

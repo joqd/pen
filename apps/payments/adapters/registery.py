@@ -13,6 +13,7 @@ from apps.orders.models import Gateway  # adjust import to your actual app layou
 from .aqayepardakht import AqayePardakhtAdapter
 from .base import BaseGatewayAdapter
 from .digipay import DigipayAdapter
+from .torobpay import TorobPayAdapter
 from .zarinpal import ZarinpalAdapter
 from .zibal import ZibalAdapter
 
@@ -21,6 +22,7 @@ _ADAPTERS: dict[str, type[BaseGatewayAdapter]] = {
     Gateway.Origin.AQAYEPARDAKHT: AqayePardakhtAdapter,
     Gateway.Origin.ZIBAL: ZibalAdapter,
     Gateway.Origin.DIGIPAY: DigipayAdapter,
+    Gateway.Origin.TOROBPAY: TorobPayAdapter,
 }
 
 
