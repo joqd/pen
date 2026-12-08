@@ -1,5 +1,5 @@
 import math
-from urllib.parse import urlparse
+from urllib.parse import parse_qs, unquote, urlparse
 
 from django.conf import settings
 from django.db.models import Prefetch
@@ -117,11 +117,14 @@ def _serialize_all(variants):
     return [item for item in items if item is not None]
 
 
-def _slug_from_url(url):
-    parts = [part for part in urlparse(url).path.split('/') if part]
-    if len(parts) == 2 and parts[0] == 'products':
-        return parts[1]
-    return None
+def parse_page_url(url):
+    parsed = urlparse(url.strip())
+    parts = [unquote(part) for part in parsed.path.split('/') if part]
+    if len(parts) < 2 or parts[-2] != 'products':
+        return None
+    variant_values = parse_qs(parsed.query).get('variant')
+    sku = variant_values[0] if variant_values else None
+    return parts[-1], sku
 
 
 def fetch_by_uniques(skus):
@@ -132,19 +135,32 @@ def fetch_by_uniques(skus):
 
 def fetch_by_urls(urls):
     unique_urls = list(dict.fromkeys(urls))
-    requested = set(unique_urls)
-    slugs = {slug for slug in map(_slug_from_url, unique_urls) if slug}
+    parsed = {url: parse_page_url(url) for url in unique_urls}
+    slugs = {value[0] for value in parsed.values() if value}
     if not slugs:
         return []
 
-    items = {}
-    for variant in base_queryset().filter(product__slug__in=slugs):
-        url = product_page_url(variant.product, variant)
-        if url in requested:
+    variants_by_slug = {}
+    for variant in base_queryset().filter(product__slug__in=slugs).order_by('id'):
+        variants_by_slug.setdefault(variant.product.slug, []).append(variant)
+
+    items = []
+    seen = set()
+    for url in unique_urls:
+        value = parsed[url]
+        if not value:
+            continue
+        slug, sku = value
+        for variant in variants_by_slug.get(slug, []):
+            if sku is not None and variant.sku != sku:
+                continue
+            if variant.pk in seen:
+                continue
+            seen.add(variant.pk)
             item = serialize_variant(variant)
             if item is not None:
-                items[url] = item
-    return [items[url] for url in unique_urls if url in items]
+                items.append(item)
+    return items
 
 
 def fetch_page(page, sort):
