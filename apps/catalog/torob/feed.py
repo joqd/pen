@@ -141,8 +141,7 @@ def parse_page_url(url):
 def fetch_by_uniques(skus, media_base):
     unique_skus = list(dict.fromkeys(skus))
     items = {
-        item['page_unique']: item
-        for item in _serialize_all(base_queryset().filter(sku__in=unique_skus), media_base)
+        item['page_unique']: item for item in _serialize_all(base_queryset().filter(sku__in=unique_skus), media_base)
     }
     return [items[sku] for sku in unique_skus if sku in items]
 
