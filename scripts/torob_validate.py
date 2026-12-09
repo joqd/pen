@@ -51,7 +51,7 @@ MAX_LEN = {
     'guarantee': 200,
 }
 
-client = APIClient()
+client = APIClient(raise_request_exception=False)
 checks = []
 violations = defaultdict(list)
 violation_levels = {}

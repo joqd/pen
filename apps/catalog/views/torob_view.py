@@ -7,7 +7,7 @@ from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from apps.catalog.torob.auth import TorobTokenError, verify_torob_token
-from apps.catalog.torob.feed import TorobRequestError, build_payload, parse_request_body
+from apps.catalog.torob.feed import TorobRequestError, build_payload, media_base_from_request, parse_request_body
 
 
 class TorobProductsView(APIView):
@@ -36,4 +36,4 @@ class TorobProductsView(APIView):
         except TorobRequestError as exc:
             return Response({'error': str(exc)}, status=status.HTTP_400_BAD_REQUEST)
 
-        return Response(build_payload(params), status=status.HTTP_200_OK)
+        return Response(build_payload(params, media_base_from_request(request)), status=status.HTTP_200_OK)
