@@ -103,6 +103,9 @@ def serialize_variant(variant, media_base=None):
     media_base = media_base or site_base_url()
     product = variant.product
     compare_price = variant.compare_price
+    available = variant.available_stock > 0
+    current_price = int(price) if available else 0
+    old_price = int(compare_price) if available and compare_price is not None and compare_price > price else None
 
     return {
         'page_unique': variant.sku,
@@ -110,9 +113,9 @@ def serialize_variant(variant, media_base=None):
         'product_group_id': str(product.pk),
         'title': product.title[:500],
         'subtitle': None,
-        'current_price': int(price),
-        'old_price': int(compare_price) if compare_price is not None else None,
-        'availability': variant.available_stock > 0,
+        'current_price': current_price,
+        'old_price': old_price,
+        'availability': available,
         'category_name': product.category.title[:200] if product.category else None,
         'image_links': [_absolute(image.image.url, media_base) for image in product.torob_gallery if image.image],
         'short_desc': product.short_description[:500] or None,
