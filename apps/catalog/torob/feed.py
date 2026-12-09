@@ -23,6 +23,16 @@ class TorobRequestError(Exception):
     pass
 
 
+def site_base_url():
+    return (getattr(settings, 'BASE_SITE_URL', None) or settings.SITE_URL).rstrip('/')
+
+
+def media_base_from_request(request):
+    forwarded = request.headers.get('X-Forwarded-Proto', '').split(',')[0].strip()
+    scheme = forwarded or request.scheme
+    return f'{scheme}://{request.get_host()}'
+
+
 def parse_request_body(data):
     if not isinstance(data, dict) or not data:
         raise TorobRequestError('Request body must be a non-empty JSON object.')
@@ -76,20 +86,21 @@ def base_queryset():
 
 
 def product_page_url(product, variant):
-    return f'{settings.SITE_URL.rstrip("/")}/products/{product.slug}/?variant={variant.sku}'
+    return f'{site_base_url()}/products/{product.slug}/?variant={variant.sku}'
 
 
-def _absolute(url):
+def _absolute(url, media_base):
     if url.startswith(('http://', 'https://')):
         return url
-    return f'{settings.SITE_URL.rstrip("/")}{url}'
+    return f'{media_base.rstrip("/")}{url}'
 
 
-def serialize_variant(variant):
+def serialize_variant(variant, media_base=None):
     price = variant.price
     if price is None:
         return None
 
+    media_base = media_base or site_base_url()
     product = variant.product
     compare_price = variant.compare_price
 
@@ -103,7 +114,7 @@ def serialize_variant(variant):
         'old_price': int(compare_price) if compare_price is not None else None,
         'availability': variant.available_stock > 0,
         'category_name': product.category.title[:200] if product.category else None,
-        'image_links': [_absolute(image.image.url) for image in product.torob_gallery if image.image],
+        'image_links': [_absolute(image.image.url, media_base) for image in product.torob_gallery if image.image],
         'short_desc': product.short_description[:500] or None,
         'spec': {attribute.key: attribute.value for attribute in variant.size.attributes.all()},
         'guarantee': None,
@@ -112,8 +123,8 @@ def serialize_variant(variant):
     }
 
 
-def _serialize_all(variants):
-    items = (serialize_variant(variant) for variant in variants)
+def _serialize_all(variants, media_base):
+    items = (serialize_variant(variant, media_base) for variant in variants)
     return [item for item in items if item is not None]
 
 
@@ -127,13 +138,16 @@ def parse_page_url(url):
     return parts[-1], sku
 
 
-def fetch_by_uniques(skus):
+def fetch_by_uniques(skus, media_base):
     unique_skus = list(dict.fromkeys(skus))
-    items = {item['page_unique']: item for item in _serialize_all(base_queryset().filter(sku__in=unique_skus))}
+    items = {
+        item['page_unique']: item
+        for item in _serialize_all(base_queryset().filter(sku__in=unique_skus), media_base)
+    }
     return [items[sku] for sku in unique_skus if sku in items]
 
 
-def fetch_by_urls(urls):
+def fetch_by_urls(urls, media_base):
     unique_urls = list(dict.fromkeys(urls))
     parsed = {url: parse_page_url(url) for url in unique_urls}
     slugs = {value[0] for value in parsed.values() if value}
@@ -157,13 +171,13 @@ def fetch_by_urls(urls):
             if variant.pk in seen:
                 continue
             seen.add(variant.pk)
-            item = serialize_variant(variant)
+            item = serialize_variant(variant, media_base)
             if item is not None:
                 items.append(item)
     return items
 
 
-def fetch_page(page, sort):
+def fetch_page(page, sort, media_base):
     queryset = base_queryset().order_by(*PAGE_SORT_ORDERINGS[sort])
     total = queryset.count()
     start = (page - 1) * PAGE_SIZE
@@ -172,11 +186,11 @@ def fetch_page(page, sort):
         'current_page': page,
         'total': total,
         'max_pages': max(1, math.ceil(total / PAGE_SIZE)),
-        'products': _serialize_all(queryset[start : start + PAGE_SIZE]),
+        'products': _serialize_all(queryset[start : start + PAGE_SIZE], media_base),
     }
 
 
-def fetch_cursor(cursor):
+def fetch_cursor(cursor, media_base):
     queryset = base_queryset().order_by('-id')
     if cursor is not None:
         queryset = queryset.filter(id__lt=int(cursor))
@@ -190,15 +204,18 @@ def fetch_cursor(cursor):
         'total': None,
         'max_pages': None,
         'next_cursor': str(page_variants[-1].id) if has_more else None,
-        'products': _serialize_all(page_variants),
+        'products': _serialize_all(page_variants, media_base),
     }
 
 
-def build_payload(params):
+def build_payload(params, media_base):
     mode = params['mode']
 
     if mode in ('page_uniques', 'page_urls'):
-        products = fetch_by_uniques(params['values']) if mode == 'page_uniques' else fetch_by_urls(params['values'])
+        if mode == 'page_uniques':
+            products = fetch_by_uniques(params['values'], media_base)
+        else:
+            products = fetch_by_urls(params['values'], media_base)
         return {
             'api_version': API_VERSION,
             'current_page': 1,
@@ -208,6 +225,6 @@ def build_payload(params):
         }
 
     if mode == 'page':
-        return fetch_page(params['page'], params['sort'])
+        return fetch_page(params['page'], params['sort'], media_base)
 
-    return fetch_cursor(params['cursor'])
+    return fetch_cursor(params['cursor'], media_base)
