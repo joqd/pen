@@ -9,6 +9,7 @@ from django.utils import timezone
 from apps.catalog.models import ProductImage, ProductStatus, ProductVariant, SizeAttribute
 
 API_VERSION = 'torob_api_v3'
+UNISEX_SUFFIX = ' یونیسکس'
 PAGE_SIZE = 100
 CURSOR_SORTS = ('product_id_desc', 'desc_id_product')
 PAGE_SORT_ORDERINGS = {
@@ -111,7 +112,7 @@ def serialize_variant(variant, media_base=None):
         'page_unique': variant.sku,
         'page_url': product_page_url(product, variant),
         'product_group_id': str(product.pk),
-        'title': product.title[:500],
+        'title': product.title[:500 - len(UNISEX_SUFFIX)] + UNISEX_SUFFIX,
         'subtitle': None,
         'current_price': current_price,
         'old_price': old_price,

@@ -366,7 +366,7 @@ Consequences:
 - `{"page": n, "sort": ...}`: paginated results; sorts `date_added_desc`, `desc_added_date`, `desc_updated_date`, `date_updated_desc`.
 - `{"sort": "product_id_desc" | "desc_id_product", "cursor": "..."}`: cursor pagination by descending variant ID.
 
-Page size is 100. Each item includes page unique (SKU), page URL, product group ID, title, current/old prices, availability, category, gallery image links, short description, size attributes as specs, and timestamps. Out-of-stock variants are emitted with `current_price=0` and `old_price=null`. The site base URL comes from `settings.SITE_URL` (or an optional `BASE_SITE_URL` that is not defined in settings); media URLs are built from the incoming request scheme and host.
+Page size is 100. Each item includes page unique (SKU), page URL, product group ID, title, current/old prices, availability, category, gallery image links, short description, size attributes as specs, and timestamps. Titles are suffixed with ` یونیسکس` (unisex) within the 500-character limit. Out-of-stock variants are emitted with `current_price=0` and `old_price=null`. The site base URL comes from `settings.SITE_URL` (or an optional `BASE_SITE_URL` that is not defined in settings); media URLs are built from the incoming request scheme and host.
 
 ## 8. Cart and wishlist architecture
 
