@@ -72,7 +72,19 @@ The effective middleware order is:
 9. `MessageMiddleware`
 10. `XFrameOptionsMiddleware`
 
-Locale is fixed to Persian (`fa-ir`) with `Asia/Tehran` as the default time zone.
+Locale of the Django interface is fixed to Persian (`fa-ir`) with `Asia/Tehran` as the default time zone. This keeps the admin panel in Persian regardless of the customer-facing content language.
+
+### Content localization
+
+Customer-facing content languages are configured separately from Django's UI locale:
+
+- `CONTENT_LANGUAGES` defines `fa` (Persian), `en` (English), `ru` (Russian), and `ar` (Arabic).
+- `DEFAULT_CONTENT_LANGUAGE` is `fa`; it is also the fallback when a translation is missing.
+- Read APIs select the content language with the explicit `lang` query parameter, e.g. `?lang=en`. Missing `lang` defaults to `fa`; an unsupported value returns `400`.
+- Products, categories, and collections store their `title`, `short_description`, and `description` in per-language translation tables (`ProductTranslation`, `CategoryTranslation`, `CollectionTranslation`). Language-neutral fields such as `slug`, prices, images, relations, and publication flags remain on the base model.
+- Translated text falls back per field to the default language when the requested language or field is empty.
+- Blog posts are single-language: `Post.language` stores the post's own language, and the public post endpoints filter by the requested `lang` (a post is not returned outside its language). Blog sitemap and post category labels follow the post language.
+- JSON-LD, breadcrumbs, cart/wishlist product titles, and Torob feed text use the resolved language.
 
 ### Cache behavior
 
@@ -170,8 +182,8 @@ erDiagram
 - **OTPCode:** stores phone, a five-digit code, and creation time. Expiry is derived as two minutes after creation in both `OTPCode.is_expired` and `OTPService`.
 - **Address:** belongs to a user, references protected `Province`/`City`, and validates that the city belongs to the selected province. A partial unique constraint allows at most one default address per user. View code unsets other defaults when a new default is created or updated.
 - **Province / City:** seeded by `import_locations`; the admin is read-only for these models.
-- **Category / Collection:** self-referential hierarchies with `PROTECT` on the parent, slug uniqueness, active flags, optional light/dark images, and a check constraint preventing self-parenting.
-- **Product:** slug-unique, has status `draft`/`active`/`archived`, optional category, many collections, featured flag, and `published_at`.
+- **Category / Collection:** self-referential hierarchies with `PROTECT` on the parent, slug uniqueness, active flags, optional light/dark images, and a check constraint preventing self-parenting. Text fields live in per-language translation rows with a unique `(category, language)` / `(collection, language)` constraint.
+- **Product:** slug-unique, has status `draft`/`active`/`archived`, optional category, many collections, featured flag, and `published_at`. Text fields live in `ProductTranslation` rows unique per `(product, language)`.
 - **ProductVariant:** slug-free, SKU-unique, belongs to a product and a protected size. Stock is split into `stock` and `reserved_stock`; `available_stock = stock - reserved_stock`. Unique per `(product, size)`. Prices are stored in USD (`base_price_usd`, optional `compare_price_usd`), with a database check that compare price is not below base price when present.
 - **ProductImage:** variants of media kind `gallery`, `size_chart`, `fabric_guide`, or `design`. One primary image per product is enforced conditionally.
 - **Review:** one review per `(user, product)`, rating 1–5, moderation status `pending`/`approved`/`rejected`.
@@ -183,7 +195,7 @@ erDiagram
 - **OrderItem:** protected variant reference plus snapshot fields (`title`, `sku`, `options`, `unit_price`) so later catalog changes do not alter historical orders. Check constraints enforce quantity ≥ 1 and `total_price = unit_price * quantity`.
 - **Gateway:** provider origin (`aqayepardakht`, `zarinpal`, `zibal`, `digipay`, `torobpay`), JSON credentials, optional amount bounds, priority, and active flag.
 - **PaymentTransaction:** one payment attempt for an order and gateway. Tracks authority, reference ID, amount, status, raw provider response, expiry, and verification time. Constraints enforce unique `(gateway, authority)` when authority is non-empty, and at most one `pending` transaction per order.
-- **Post:** slug-unique, author optional, category/collections, Markdown source plus generated sanitized `content_html`, status, featured image, publication timestamps, and view count. The default manager exposes all posts; `Post.published` filters published posts whose `published_at` is in the past.
+- **Post:** slug-unique, single `language` (`fa`/`en`/`ru`/`ar`), author optional, category/collections, Markdown source plus generated sanitized `content_html`, status, featured image, publication timestamps, and view count. The default manager exposes all posts; `Post.published` filters published posts whose `published_at` is in the past. Public queries additionally filter by the requested `lang`.
 - **PostMedia:** images or videos attached to a post; video detection is based on file extension.
 - **MetaTag:** one-to-one optional relations to product, category, collection, or post. A check constraint requires exactly one target to be set.
 - **ExchangeRate:** currency, integer rate, source, and fetch timestamp. Latest rate is determined by `fetched_at`.
@@ -228,9 +240,11 @@ erDiagram
 | Gallery | `GET /api/gallery/customers/`, `GET /api/gallery/customers/{id}/` |
 | Blog | `GET /api/blog/posts/`, `GET /api/blog/posts/{slug}/` |
 | SEO | `GET /api/seo/site-schema/`, `GET /api/seo/sitemap/posts/`, `GET /api/seo/sitemap/products/`, `GET /api/seo/sitemap/collections/`, `GET /api/seo/sitemap/categories/` |
-| Bot | `POST /api/bot/products/`, `GET/POST /api/bot/sizes/`, `POST /api/blog/bot/posts/create/`, `GET/PUT/PATCH /api/blog/bot/posts/{slug}/`, `POST /api/blog/bot/posts/{slug}/media/`, `DELETE /api/blog/bot/posts/{slug}/media/{pk}/`, `POST /api/seo/bot/metatags/` |
+| Bot | `POST /api/bot/products/` (accepts `title`/`short_description`/`description` for the default language plus optional `translations` keyed by language), `GET/POST /api/bot/sizes/`, `POST /api/blog/bot/posts/create/`, `GET/PUT/PATCH /api/blog/bot/posts/{slug}/`, `POST /api/blog/bot/posts/{slug}/media/`, `DELETE /api/blog/bot/posts/{slug}/media/{pk}/`, `POST /api/seo/bot/metatags/` |
 | Torob | `POST /api/torob_api/v3/products` |
 | Site | `GET /core/footer-badges/` |
+
+All localized read endpoints accept `?lang=fa|en|ru|ar` (default `fa`). Product/category/collection responses keep the same flat `title`/`short_description`/`description` fields resolved for the requested language; blog responses include `language`.
 
 ### DRF configuration and permissions
 

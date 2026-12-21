@@ -42,6 +42,7 @@ class PostListSerializer(serializers.ModelSerializer):
             'id',
             'title',
             'slug',
+            'language',
             'excerpt',
             'featured',
             'featured_image',
@@ -78,6 +79,7 @@ class PostDetailSerializer(serializers.ModelSerializer):
             'id',
             'title',
             'slug',
+            'language',
             'excerpt',
             'content_html',
             'featured',
@@ -106,10 +108,18 @@ class PostDetailSerializer(serializers.ModelSerializer):
         return obj.featured_image.url
 
     def get_json_ld(self, obj) -> dict:
-        return ArticleSchemaBuilder(obj, request=self.context.get('request')).to_json_ld()
+        return ArticleSchemaBuilder(
+            obj,
+            request=self.context.get('request'),
+            language=obj.language,
+        ).to_json_ld()
 
     def get_breadcrumb_ld(self, obj) -> dict:
-        return BreadcrumbSchemaBuilder.for_post(obj, request=self.context.get('request')).to_json_ld()
+        return BreadcrumbSchemaBuilder.for_post(
+            obj,
+            request=self.context.get('request'),
+            language=obj.language,
+        ).to_json_ld()
 
     def get_related_products(self, obj) -> list:
         collection_ids = [collection.id for collection in obj.collections.all()]

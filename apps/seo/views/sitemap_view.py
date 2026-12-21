@@ -7,6 +7,7 @@ from apps.blog.models.post_model import Post
 from apps.catalog.models.category_model import Category
 from apps.catalog.models.collection_model import Collection
 from apps.catalog.models.product_model import Product, ProductStatus
+from apps.core.languages import get_request_language
 
 
 class SitemapItemSerializer(serializers.Serializer):
@@ -25,7 +26,15 @@ class BaseSitemapView(ListAPIView):
     pagination_class = None
 
 
+class PostSitemapItemSerializer(serializers.Serializer):
+    slug = serializers.CharField()
+    language = serializers.CharField()
+    updated_at = serializers.DateTimeField()
+
+
 class PostSitemapView(BaseSitemapView):
+    serializer_class = PostSitemapItemSerializer
+
     @extend_schema(
         summary='Get post sitemap items',
         description='Returns slug and last updated timestamp for all published posts.',
@@ -35,7 +44,10 @@ class PostSitemapView(BaseSitemapView):
         return super().get(request, *args, **kwargs)
 
     def get_queryset(self):
-        return Post.objects.filter(status=Post.Status.PUBLISHED).only('slug', 'updated_at')
+        return Post.objects.filter(
+            status=Post.Status.PUBLISHED,
+            language=get_request_language(self.request),
+        ).only('slug', 'language', 'updated_at')
 
 
 class ProductSitemapView(BaseSitemapView):

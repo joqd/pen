@@ -215,6 +215,13 @@ AUTH_USER_MODEL = 'accounts.User'
 
 LANGUAGE_CODE = 'fa-ir'
 LANGUAGES = [('fa', _('Persian'))]
+CONTENT_LANGUAGES = [
+    ('fa', 'فارسی'),
+    ('en', 'انگلیسی'),
+    ('ru', 'روسی'),
+    ('ar', 'عربی'),
+]
+DEFAULT_CONTENT_LANGUAGE = 'fa'
 TIME_ZONE = os.environ.get('DJANGO_TIME_ZONE', 'Asia/Tehran')
 USE_I18N = True
 USE_TZ = True

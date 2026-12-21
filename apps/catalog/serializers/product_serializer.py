@@ -6,6 +6,7 @@ from apps.seo.views.schema_builders_view import BreadcrumbSchemaBuilder, Product
 from ..models import Category, Product, ProductImage, ProductSize, ProductVariant, SizeAttribute
 from .audio_serializer import AudioSerializer
 from .collection_serializer import CollectionListSerializer
+from .localization import LocalizedContentSerializerMixin
 
 
 class ProductImageSerializer(serializers.ModelSerializer):
@@ -39,8 +40,10 @@ class ProductVariantSerializer(serializers.ModelSerializer):
         read_only_fields = fields
 
 
-class ProductListSerializer(serializers.ModelSerializer):
-    collections_list = serializers.StringRelatedField(source='collections', many=True, read_only=True)
+class ProductListSerializer(LocalizedContentSerializerMixin, serializers.ModelSerializer):
+    title = serializers.SerializerMethodField()
+    short_description = serializers.SerializerMethodField()
+    collections_list = serializers.SerializerMethodField()
     images = ProductImageSerializer(many=True, read_only=True)
     variants = ProductVariantSerializer(many=True, read_only=True)
 
@@ -59,15 +62,36 @@ class ProductListSerializer(serializers.ModelSerializer):
         ]
         read_only_fields = fields
 
+    def get_title(self, obj):
+        return self.localized(obj, 'title')
 
-class CategoryMinimalSerializer(serializers.ModelSerializer):
+    def get_short_description(self, obj):
+        return self.localized(obj, 'short_description')
+
+    def get_collections_list(self, obj):
+        return [self.localized(collection, 'title') for collection in obj.collections.all()]
+
+
+class CategoryMinimalSerializer(LocalizedContentSerializerMixin, serializers.ModelSerializer):
+    title = serializers.SerializerMethodField()
+    short_description = serializers.SerializerMethodField()
+
     class Meta:
         model = Category
         fields = ['id', 'title', 'slug', 'short_description', 'image', 'image_dark', 'is_active', 'parent']
         read_only_fields = fields
 
+    def get_title(self, obj):
+        return self.localized(obj, 'title')
 
-class ProductDetailSerializer(serializers.ModelSerializer):
+    def get_short_description(self, obj):
+        return self.localized(obj, 'short_description')
+
+
+class ProductDetailSerializer(LocalizedContentSerializerMixin, serializers.ModelSerializer):
+    title = serializers.SerializerMethodField()
+    short_description = serializers.SerializerMethodField()
+    description = serializers.SerializerMethodField()
     collections = CollectionListSerializer(many=True, read_only=True)
     category = CategoryMinimalSerializer(read_only=True)
     images = ProductImageSerializer(many=True, read_only=True)
@@ -103,6 +127,15 @@ class ProductDetailSerializer(serializers.ModelSerializer):
         ]
         read_only_fields = fields
 
+    def get_title(self, obj):
+        return self.localized(obj, 'title')
+
+    def get_short_description(self, obj):
+        return self.localized(obj, 'short_description')
+
+    def get_description(self, obj):
+        return self.localized(obj, 'description')
+
     def get_is_in_wishlist(self, obj):
         request = self.context.get('request')
 
@@ -122,8 +155,16 @@ class ProductDetailSerializer(serializers.ModelSerializer):
 
     def get_json_ld(self, obj) -> dict:
         request = self.context.get('request')
-        return ProductSchemaBuilder(obj, request=request).to_json_ld()
+        return ProductSchemaBuilder(
+            obj,
+            request=request,
+            language=self.get_content_language(),
+        ).to_json_ld()
 
     def get_breadcrumb_ld(self, obj) -> dict:
         request = self.context.get('request')
-        return BreadcrumbSchemaBuilder.for_product(obj, request=request).to_json_ld()
+        return BreadcrumbSchemaBuilder.for_product(
+            obj,
+            request=request,
+            language=self.get_content_language(),
+        ).to_json_ld()

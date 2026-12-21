@@ -13,9 +13,9 @@ class UpdateCartItemSerializer(serializers.Serializer):
 
 
 class CartItemSerializer(serializers.ModelSerializer):
+    product_title = serializers.SerializerMethodField()
     sku = serializers.CharField(source='variant.sku', read_only=True)
     slug = serializers.CharField(source='variant.product.slug', read_only=True)
-    product_title = serializers.CharField(source='variant.product.title', read_only=True)
     compare_price = serializers.CharField(source='variant.compare_price', read_only=True)
     image = serializers.SerializerMethodField()
     available_stock = serializers.SerializerMethodField()
@@ -36,6 +36,9 @@ class CartItemSerializer(serializers.ModelSerializer):
             'price',
             'compare_price',
         )
+
+    def get_product_title(self, obj):
+        return obj.variant.product.localized('title', self.context.get('content_language'))
 
     def get_image(self, obj):
         image = obj.variant.product.images.filter(is_primary=True).first() or obj.variant.product.images.first()

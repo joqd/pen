@@ -11,6 +11,7 @@ from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from apps.catalog.models import ProductVariant
+from apps.core.languages import get_request_language
 
 from ..models import CartItem
 from ..serializers.cart_serializer import (
@@ -38,7 +39,10 @@ class CartView(CartMixin, APIView):
     )
     def get(self, request):
         cart = self.get_cart(request)
-        serializer = CartSerializer(cart, context={'request': request})
+        serializer = CartSerializer(
+            cart,
+            context={'request': request, 'content_language': get_request_language(request)},
+        )
 
         response = Response(serializer.data)
         if not request.user.is_authenticated and not request.COOKIES.get('cart_token'):
@@ -88,7 +92,10 @@ class CartItemCreateView(CartMixin, APIView):
         CartService.add_item(cart=cart, variant=variant, quantity=serializer.validated_data['quantity'])
 
         cart.refresh_from_db()
-        serializer = CartSerializer(cart, context={'request': request})
+        serializer = CartSerializer(
+            cart,
+            context={'request': request, 'content_language': get_request_language(request)},
+        )
         return Response(serializer.data, status=status.HTTP_201_CREATED)
 
 
@@ -126,7 +133,10 @@ class CartItemView(CartMixin, APIView):
         CartService.update_quantity(item=item, quantity=serializer.validated_data['quantity'])
 
         cart.refresh_from_db()
-        serializer = CartSerializer(cart, context={'request': request})
+        serializer = CartSerializer(
+            cart,
+            context={'request': request, 'content_language': get_request_language(request)},
+        )
         return Response(serializer.data, status=status.HTTP_200_OK)
 
     @extend_schema(
@@ -156,5 +166,8 @@ class CartItemView(CartMixin, APIView):
         CartService.remove_item(item)
 
         cart.refresh_from_db()
-        serializer = CartSerializer(cart, context={'request': request})
+        serializer = CartSerializer(
+            cart,
+            context={'request': request, 'content_language': get_request_language(request)},
+        )
         return Response(serializer.data, status=status.HTTP_200_OK)

@@ -57,6 +57,7 @@ class PostAdmin(ModelAdmin):
     # --- Unfold list view ---
     list_display = (
         'title',
+        'language',
         # 'author',
         'category',
         'collections_list',
@@ -65,7 +66,7 @@ class PostAdmin(ModelAdmin):
         'published_at',
         # 'view_count',
     )
-    list_filter = ('status', 'category', 'featured', 'created_at')
+    list_filter = ('status', 'language', 'category', 'featured', 'created_at')
     list_filter_submit = True
     search_fields = ('title', 'content', 'excerpt')
     autocomplete_fields = ('author', 'category', 'collections')
@@ -83,7 +84,7 @@ class PostAdmin(ModelAdmin):
         (
             _('main content'),
             {
-                'fields': ('title', 'slug', 'author', 'category', 'collections', 'featured'),
+                'fields': ('title', 'slug', 'language', 'author', 'category', 'collections', 'featured'),
             },
         ),
         (
@@ -131,6 +132,9 @@ class PostAdmin(ModelAdmin):
     class Media:
         css = {'all': ('admin/css/custom.css',)}
 
+    def get_queryset(self, request):
+        return super().get_queryset(request).prefetch_related('collections__translations')
+
     @admin.display(description=_('collections list'))
     def collections_list(self, obj):
-        return ', '.join(obj.collections.values_list('title', flat=True))
+        return ', '.join(collection.title for collection in obj.collections.all())

@@ -7,13 +7,66 @@ from unfold.admin import ModelAdmin
 from apps.seo.admin import CategoryMetaTagInline
 
 from ..models import Category
+from .translation_form import TranslatableContentForm, translation_fields
+
+
+class CategoryAdminForm(TranslatableContentForm):
+    class Meta:
+        model = Category
+        fields = ['slug', 'parent', 'image', 'image_dark', 'is_active']
 
 
 @admin.register(Category)
 class CategoryAdmin(ModelAdmin):
+    form = CategoryAdminForm
     inlines = [CategoryMetaTagInline]
-    search_fields = ['title', 'slug']
+    search_fields = ['translations__title', 'translations__short_description', 'slug']
     list_display = ['thumbnail', 'title', 'slug', 'is_active', 'created_at']
+    fieldsets = (
+        (
+            _('General'),
+            {
+                'classes': ('tab',),
+                'fields': ('slug', 'parent', 'image', 'image_dark', 'is_active'),
+            },
+        ),
+        (
+            'فارسی',
+            {
+                'classes': ('tab',),
+                'fields': translation_fields('fa'),
+            },
+        ),
+        (
+            'انگلیسی',
+            {
+                'classes': ('tab',),
+                'fields': translation_fields('en'),
+            },
+        ),
+        (
+            'روسی',
+            {
+                'classes': ('tab',),
+                'fields': translation_fields('ru'),
+            },
+        ),
+        (
+            'عربی',
+            {
+                'classes': ('tab',),
+                'fields': translation_fields('ar'),
+            },
+        ),
+    )
+
+    def get_queryset(self, request):
+        return super().get_queryset(request).prefetch_related('translations')
+
+    def save_model(self, request, obj, form, change):
+        super().save_model(request, obj, form, change)
+        if isinstance(form, TranslatableContentForm):
+            form.save_translations(obj)
 
     @display(description=_('Image'))
     def thumbnail(self, obj):

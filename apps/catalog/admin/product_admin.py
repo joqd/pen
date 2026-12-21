@@ -15,6 +15,7 @@ from ..models import (
     ProductVariant,
     SizeAttribute,
 )
+from .translation_form import TranslatableContentForm, translation_field_name
 
 
 def _format_computed_price(value):
@@ -98,8 +99,25 @@ class AudioInline(TabularInline):
     can_delete = True
 
 
+class ProductAdminForm(TranslatableContentForm):
+    translation_required_fields = {'fa': ('title', 'short_description')}
+
+    class Meta:
+        model = Product
+        fields = [
+            'slug',
+            'category',
+            'collections',
+            'status',
+            'featured',
+            'published_at',
+        ]
+
+
 @admin.register(Product)
 class ProductAdmin(ModelAdmin):
+    form = ProductAdminForm
+
     inlines = (
         ProductVariantInline,
         ProductImageInline,
@@ -107,17 +125,14 @@ class ProductAdmin(ModelAdmin):
         ProductMetaTagInline,
     )
 
-    prepopulated_fields = {
-        'slug': ('title',),
-    }
-
     autocomplete_fields = (
         'category',
         'collections',
     )
 
     search_fields = (
-        'title',
+        'translations__title',
+        'translations__short_description',
         'slug',
         'variants__sku',
     )
@@ -153,7 +168,6 @@ class ProductAdmin(ModelAdmin):
             {
                 'classes': ('tab',),
                 'fields': (
-                    'title',
                     'slug',
                     'category',
                     'collections',
@@ -161,12 +175,46 @@ class ProductAdmin(ModelAdmin):
             },
         ),
         (
-            _('Content'),
+            'فارسی',
             {
                 'classes': ('tab',),
                 'fields': (
-                    'short_description',
-                    'description',
+                    translation_field_name('title', 'fa'),
+                    translation_field_name('short_description', 'fa'),
+                    translation_field_name('description', 'fa'),
+                ),
+            },
+        ),
+        (
+            'انگلیسی',
+            {
+                'classes': ('tab',),
+                'fields': (
+                    translation_field_name('title', 'en'),
+                    translation_field_name('short_description', 'en'),
+                    translation_field_name('description', 'en'),
+                ),
+            },
+        ),
+        (
+            'روسی',
+            {
+                'classes': ('tab',),
+                'fields': (
+                    translation_field_name('title', 'ru'),
+                    translation_field_name('short_description', 'ru'),
+                    translation_field_name('description', 'ru'),
+                ),
+            },
+        ),
+        (
+            'عربی',
+            {
+                'classes': ('tab',),
+                'fields': (
+                    translation_field_name('title', 'ar'),
+                    translation_field_name('short_description', 'ar'),
+                    translation_field_name('description', 'ar'),
                 ),
             },
         ),
@@ -198,6 +246,7 @@ class ProductAdmin(ModelAdmin):
             super()
             .get_queryset(request)
             .prefetch_related(
+                'translations',
                 'images',
                 Prefetch('variants'),
             )
@@ -213,6 +262,11 @@ class ProductAdmin(ModelAdmin):
                 max_base_price_usd=Max('variants__base_price_usd'),
             )
         )
+
+    def save_model(self, request, obj, form, change):
+        super().save_model(request, obj, form, change)
+        if isinstance(form, TranslatableContentForm):
+            form.save_translations(obj)
 
     @display(description=_('Image'))
     def thumbnail(self, obj):
@@ -276,7 +330,7 @@ class ProductVariantAdmin(ModelAdmin):
 
     search_fields = (
         'sku',
-        'product__title',
+        'product__translations__title',
     )
 
     list_filter = (
@@ -349,7 +403,7 @@ class ProductImageAdmin(ModelAdmin):
     list_select_related = ('product',)
 
     search_fields = (
-        'product__title',
+        'product__translations__title',
         'alt_text',
     )
 

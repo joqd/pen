@@ -9,6 +9,8 @@ from rest_framework import filters, viewsets
 from rest_framework.permissions import AllowAny
 from rest_framework.response import Response
 
+from apps.core.languages import get_request_language
+
 from ..models.post_model import Post
 from ..serializers.post_serializer import (
     PostDetailSerializer,
@@ -53,7 +55,7 @@ class PostFilter(django_filters.FilterSet):
 @extend_schema(tags=['Posts'])
 class PostViewSet(viewsets.ReadOnlyModelViewSet):
     permission_classes = [AllowAny]
-    queryset = Post.published.select_related(
+    queryset = Post.objects.select_related(
         'author',
         'category',
     ).prefetch_related('media', 'collections')
@@ -61,6 +63,17 @@ class PostViewSet(viewsets.ReadOnlyModelViewSet):
 
     filter_backends = [DjangoFilterBackend, filters.OrderingFilter, filters.SearchFilter]
     filterset_class = PostFilter
+
+    def get_queryset(self):
+        return (
+            super()
+            .get_queryset()
+            .filter(
+                status=Post.Status.PUBLISHED,
+                published_at__lte=timezone.now(),
+                language=get_request_language(self.request),
+            )
+        )
 
     def get_serializer_class(self):
         if self.action == 'retrieve':

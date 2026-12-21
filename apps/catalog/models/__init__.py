@@ -4,6 +4,7 @@ from .collection_model import Collection
 from .product_model import Product, ProductImage, ProductSize, ProductStatus, ProductVariant, SizeAttribute
 from .review_model import Review, ReviewStatus
 from .tag_model import Tag
+from .translation_model import CategoryTranslation, CollectionTranslation, ContentTranslation, ProductTranslation
 
 __all__ = [
     'Product',
@@ -18,4 +19,8 @@ __all__ = [
     'Review',
     'ReviewStatus',
     'Audio',
+    'ContentTranslation',
+    'ProductTranslation',
+    'CategoryTranslation',
+    'CollectionTranslation',
 ]

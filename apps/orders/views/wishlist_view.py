@@ -10,6 +10,7 @@ from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from apps.catalog.models import Product
+from apps.core.languages import get_request_language
 from apps.orders.models import WishlistItem
 from apps.orders.serializers.wishlist_serializer import (
     AddWishlistItemSerializer,
@@ -30,9 +31,18 @@ class WishlistView(APIView):
         },
     )
     def get(self, request):
-        items = WishlistItem.objects.filter(user=request.user).select_related('product').order_by('-created_at')
+        items = (
+            WishlistItem.objects.filter(user=request.user)
+            .select_related('product')
+            .prefetch_related('product__translations')
+            .order_by('-created_at')
+        )
 
-        serializer = WishlistItemSerializer(items, many=True)
+        serializer = WishlistItemSerializer(
+            items,
+            many=True,
+            context={'content_language': get_request_language(request)},
+        )
         return Response(serializer.data)
 
 
@@ -72,12 +82,17 @@ class WishlistItemCreateView(APIView):
 
         WishlistService.add_item(user=request.user, product=product)
 
-        items = request.user.wishlist_items.select_related('product').order_by('-created_at')
+        items = (
+            request.user.wishlist_items.select_related('product')
+            .prefetch_related('product__translations')
+            .order_by('-created_at')
+        )
 
         return Response(
             WishlistItemSerializer(
                 items,
                 many=True,
+                context={'content_language': get_request_language(request)},
             ).data,
             status=status.HTTP_201_CREATED,
         )
@@ -116,12 +131,17 @@ class WishlistItemView(APIView):
             product=product,
         )
 
-        items = request.user.wishlist_items.select_related('product').order_by('-created_at')
+        items = (
+            request.user.wishlist_items.select_related('product')
+            .prefetch_related('product__translations')
+            .order_by('-created_at')
+        )
 
         return Response(
             WishlistItemSerializer(
                 items,
                 many=True,
+                context={'content_language': get_request_language(request)},
             ).data,
             status=status.HTTP_200_OK,
         )

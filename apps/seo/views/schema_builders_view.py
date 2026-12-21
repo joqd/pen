@@ -4,6 +4,8 @@ from django.conf import settings
 from django.db.models import Avg, Count
 from django.utils.translation import gettext_lazy as _
 
+from apps.core.languages import get_default_language
+
 DEFAULT_SITE_URL = getattr(settings, 'SITE_URL', 'https://starboy.ir')
 DEFAULT_SITE_NAME = getattr(settings, 'SITE_NAME', 'Starboy')
 DEFAULT_CURRENCY = getattr(settings, 'SEO_PRICE_CURRENCY', 'IRT')
@@ -11,9 +13,13 @@ DEFAULT_SOCIAL_LINKS = getattr(settings, 'SEO_SOCIAL_LINKS', [])
 
 
 class BaseSchemaBuilder(ABC):
-    def __init__(self, instance=None, request=None):
+    def __init__(self, instance=None, request=None, language=None):
         self.instance = instance
         self.request = request
+        self.language = language or get_default_language()
+
+    def localized(self, instance, field: str) -> str:
+        return instance.localized(field, self.language)
 
     @property
     def site_url(self) -> str:
@@ -66,19 +72,19 @@ class ProductSchemaBuilder(BaseSchemaBuilder):
         return {
             '@context': 'https://schema.org',
             '@type': 'Product',
-            'name': product.title,
+            'name': self.localized(product, 'title'),
             'description': self._description(),
             'url': self.absolute_url(f'/products/{product.slug}'),
             'image': self._gallery_images(),
             'brand': self._brand(),
-            'category': product.category.title if product.category_id else None,
+            'category': self.localized(product.category, 'title') if product.category_id else None,
             'offers': self._offers(),
             'aggregateRating': self._aggregate_rating(),
         }
 
     def _description(self) -> str:
         product = self.instance
-        return (product.description or product.short_description or '').strip()
+        return (self.localized(product, 'description') or self.localized(product, 'short_description') or '').strip()
 
     def _brand(self) -> dict:
         brand = getattr(self.instance, 'brand', None)
@@ -178,8 +184,10 @@ class BaseCollectionPageSchemaBuilder(BaseSchemaBuilder):
         data = {
             '@context': 'https://schema.org',
             '@type': 'CollectionPage',
-            'name': obj.title,
-            'description': (obj.description or obj.short_description or '').strip(),
+            'name': self.localized(obj, 'title'),
+            'description': (
+                self.localized(obj, 'description') or self.localized(obj, 'short_description') or ''
+            ).strip(),
             'url': self.absolute_url(f'{self.path_prefix}/{obj.slug}'),
             'image': self.absolute_media_url(obj.image),
         }
@@ -233,7 +241,7 @@ class ArticleSchemaBuilder(BaseSchemaBuilder):
             },
             'author': self._author(),
             'publisher': self._publisher(),
-            'articleSection': post.category.title if post.category_id else None,
+            'articleSection': self.localized(post.category, 'title') if post.category_id else None,
         }
 
     def _date_published(self) -> str:
@@ -269,10 +277,9 @@ class ArticleSchemaBuilder(BaseSchemaBuilder):
 
 
 class BreadcrumbSchemaBuilder(BaseSchemaBuilder):
-    def __init__(self, items: list[tuple[str, str]], request=None):
+    def __init__(self, items: list[tuple[str, str]], request=None, language=None):
+        super().__init__(request=request, language=language)
         self.items = items
-        self.instance = None
-        self.request = request
 
     def build(self) -> dict:
         return {
@@ -290,36 +297,41 @@ class BreadcrumbSchemaBuilder(BaseSchemaBuilder):
         }
 
     @classmethod
-    def for_product(cls, product, request=None) -> 'BreadcrumbSchemaBuilder':
+    def for_product(cls, product, request=None, language=None) -> 'BreadcrumbSchemaBuilder':
+        language = language or get_default_language()
         items = [(_('home'), '/')]
-        items += cls._category_chain(product.category, path_prefix='/categories')
-        items.append((product.title, f'/products/{product.slug}'))
-        return cls(items, request=request)
+        items += cls._category_chain(product.category, path_prefix='/categories', language=language)
+        items.append((product.localized('title', language), f'/products/{product.slug}'))
+        return cls(items, request=request, language=language)
 
     @classmethod
-    def for_category(cls, category, request=None) -> 'BreadcrumbSchemaBuilder':
+    def for_category(cls, category, request=None, language=None) -> 'BreadcrumbSchemaBuilder':
+        language = language or get_default_language()
         items = [(_('home'), '/')]
-        items += cls._category_chain(category.parent, path_prefix='/categories')
-        items.append((category.title, f'/categories/{category.slug}'))
-        return cls(items, request=request)
+        items += cls._category_chain(category.parent, path_prefix='/categories', language=language)
+        items.append((category.localized('title', language), f'/categories/{category.slug}'))
+        return cls(items, request=request, language=language)
 
     @classmethod
-    def for_collection(cls, collection, request=None) -> 'BreadcrumbSchemaBuilder':
+    def for_collection(cls, collection, request=None, language=None) -> 'BreadcrumbSchemaBuilder':
+        language = language or get_default_language()
         items = [(_('home'), '/')]
-        items += cls._category_chain(collection.parent, path_prefix='/collections')
-        items.append((collection.title, f'/collections/{collection.slug}'))
-        return cls(items, request=request)
+        items += cls._category_chain(collection.parent, path_prefix='/collections', language=language)
+        items.append((collection.localized('title', language), f'/collections/{collection.slug}'))
+        return cls(items, request=request, language=language)
 
     @classmethod
-    def for_post(cls, post, request=None) -> 'BreadcrumbSchemaBuilder':
+    def for_post(cls, post, request=None, language=None) -> 'BreadcrumbSchemaBuilder':
+        language = language or post.language or get_default_language()
         items = [(_('home'), '/'), (_('blog'), '/blog')]
         if post.category_id:
-            items.append((post.category.title, f'/blog/category/{post.category.slug}'))
+            items.append((post.category.localized('title', language), f'/blog/category/{post.category.slug}'))
         items.append((post.title, f'/blog/{post.slug}'))
-        return cls(items, request=request)
+        return cls(items, request=request, language=language)
 
     @staticmethod
-    def _category_chain(node, path_prefix: str) -> list[tuple[str, str]]:
+    def _category_chain(node, path_prefix: str, language=None) -> list[tuple[str, str]]:
+        language = language or get_default_language()
         chain = []
         stack = []
         current = node
@@ -327,7 +339,7 @@ class BreadcrumbSchemaBuilder(BaseSchemaBuilder):
             stack.append(current)
             current = current.parent
         for n in reversed(stack):
-            chain.append((n.title, f'{path_prefix}/{n.slug}'))
+            chain.append((n.localized('title', language), f'{path_prefix}/{n.slug}'))
         return chain
 
 

@@ -9,11 +9,14 @@ class AddWishlistItemSerializer(serializers.Serializer):
 
 class WishlistItemSerializer(serializers.ModelSerializer):
     slug = serializers.CharField(source='product.slug', read_only=True)
-    title = serializers.CharField(source='product.title', read_only=True)
+    title = serializers.SerializerMethodField()
 
     class Meta:
         model = WishlistItem
         fields = ('slug', 'title', 'created_at')
+
+    def get_title(self, obj):
+        return obj.product.localized('title', self.context.get('content_language'))
 
 
 class WishlistSerializer(serializers.Serializer):

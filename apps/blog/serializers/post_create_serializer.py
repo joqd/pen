@@ -46,6 +46,7 @@ class PostCreateSerializer(serializers.ModelSerializer):
             'id',
             'title',
             'slug',
+            'language',
             'excerpt',
             'content',
             'content_html',

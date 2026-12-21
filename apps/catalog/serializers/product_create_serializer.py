@@ -10,7 +10,17 @@ from django.utils.text import slugify
 from PIL import Image
 from rest_framework import serializers
 
-from ..models import Category, Collection, Product, ProductImage, ProductSize, ProductVariant
+from apps.core.languages import get_content_language_codes, get_default_language
+
+from ..models import (
+    Category,
+    Collection,
+    Product,
+    ProductImage,
+    ProductSize,
+    ProductTranslation,
+    ProductVariant,
+)
 from ..models.product_model import ProductStatus
 
 
@@ -71,7 +81,17 @@ class ProductVariantCreateSerializer(serializers.ModelSerializer):
         return attrs
 
 
+class ProductTranslationInputSerializer(serializers.Serializer):
+    title = serializers.CharField(max_length=255, required=False, allow_blank=True)
+    short_description = serializers.CharField(max_length=320, required=False, allow_blank=True)
+    description = serializers.CharField(required=False, allow_blank=True)
+
+
 class ProductCreateSerializer(serializers.ModelSerializer):
+    title = serializers.CharField(max_length=255, required=False, allow_blank=True)
+    short_description = serializers.CharField(max_length=320, required=False, allow_blank=True)
+    description = serializers.CharField(required=False, allow_blank=True)
+    translations = serializers.DictField(child=ProductTranslationInputSerializer(), required=False, write_only=True)
     slug = serializers.SlugField(max_length=255, required=False, allow_unicode=True)
     category = serializers.PrimaryKeyRelatedField(queryset=Category.objects.all(), required=False, allow_null=True)
     collections = serializers.PrimaryKeyRelatedField(queryset=Collection.objects.all(), many=True, required=False)
@@ -86,6 +106,7 @@ class ProductCreateSerializer(serializers.ModelSerializer):
             'slug',
             'short_description',
             'description',
+            'translations',
             'category',
             'collections',
             'status',
@@ -94,6 +115,28 @@ class ProductCreateSerializer(serializers.ModelSerializer):
             'images',
         ]
         read_only_fields = ['id']
+
+    def validate_translations(self, value):
+        allowed = set(get_content_language_codes())
+        invalid = sorted(set(value) - allowed)
+        if invalid:
+            raise serializers.ValidationError(f'Unsupported languages: {", ".join(invalid)}.')
+        return value
+
+    def validate(self, attrs):
+        translations = attrs.pop('translations', {})
+        default_language = get_default_language()
+        default_translation = translations.pop(default_language, {})
+        for field in ('title', 'short_description', 'description'):
+            flat_value = attrs.get(field) or ''
+            nested_value = default_translation.get(field) or ''
+            if flat_value and nested_value and flat_value != nested_value:
+                raise serializers.ValidationError({field: 'Value is provided both directly and in translations.'})
+            attrs[field] = flat_value or nested_value
+        if not attrs.get('title'):
+            raise serializers.ValidationError({'title': 'Default-language title is required.'})
+        attrs['translations'] = translations
+        return attrs
 
     def validate_slug(self, value):
         if Product.objects.filter(slug=value).exists():
@@ -126,14 +169,23 @@ class ProductCreateSerializer(serializers.ModelSerializer):
         variants_data = validated_data.pop('variants', [])
         collections = validated_data.pop('collections', [])
         images_data = validated_data.pop('images', [])
+        translations_data = validated_data.pop('translations', {})
+        default_language = get_default_language()
+        default_translation = {
+            field: validated_data.pop(field, '') for field in ('title', 'short_description', 'description')
+        }
 
         if not validated_data.get('slug'):
-            validated_data['slug'] = self._unique_slug(validated_data['title'])
+            validated_data['slug'] = self._unique_slug(default_translation['title'])
 
         if validated_data.get('status') == ProductStatus.ACTIVE:
             validated_data['published_at'] = timezone.now()
 
         product = Product.objects.create(**validated_data)
+        ProductTranslation.objects.create(product=product, language=default_language, **default_translation)
+        for language, translation_data in translations_data.items():
+            if any(translation_data.values()):
+                ProductTranslation.objects.create(product=product, language=language, **translation_data)
         if collections:
             product.collections.set(collections)
 
@@ -143,7 +195,7 @@ class ProductCreateSerializer(serializers.ModelSerializer):
         has_primary = any(i.get('is_primary') for i in images_data)
         for index, image_data in enumerate(images_data):
             if not image_data.get('alt_text'):
-                image_data['alt_text'] = product.title  # alt_text is required on the model
+                image_data['alt_text'] = default_translation['title']  # alt_text is required on the model
             kind = image_data.get('media_kind', ProductImage.MediaKind.GALLERY)
             if not has_primary and kind == ProductImage.MediaKind.GALLERY:
                 image_data['is_primary'] = True  # first gallery image becomes primary

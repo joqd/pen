@@ -11,6 +11,7 @@ from apps.core.models import ExchangeRate
 
 from .category_model import Category
 from .collection_model import Collection
+from .translation_model import TranslatableContentMixin
 
 logger = logging.getLogger(__name__)
 
@@ -21,11 +22,8 @@ class ProductStatus(models.TextChoices):
     ARCHIVED = 'archived', 'آرشیو'
 
 
-class Product(models.Model):
-    title = models.CharField(_('title'), max_length=255)
+class Product(TranslatableContentMixin, models.Model):
     slug = models.SlugField(_('slug'), max_length=255, unique=True)
-    short_description = models.CharField(_('short description'), max_length=320)
-    description = models.TextField(_('description'), blank=True)
 
     category = models.ForeignKey(
         Category, on_delete=models.SET_NULL, related_name='products', blank=True, null=True, verbose_name=_('category')
@@ -47,9 +45,6 @@ class Product(models.Model):
             models.Index(fields=['status', 'published_at']),
             models.Index(fields=['featured', 'status']),
         ]
-
-    def __str__(self) -> str:
-        return self.title
 
 
 class ProductImage(models.Model):

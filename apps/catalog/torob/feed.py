@@ -79,6 +79,8 @@ def base_queryset():
         ProductVariant.objects.filter(is_active=True, product__status=ProductStatus.ACTIVE)
         .select_related('product', 'product__category', 'size')
         .prefetch_related(
+            'product__translations',
+            'product__category__translations',
             Prefetch('product__images', queryset=gallery, to_attr='torob_gallery'),
             Prefetch('size__attributes', queryset=SizeAttribute.objects.order_by('sort_order', 'id')),
         )
@@ -112,7 +114,7 @@ def serialize_variant(variant, media_base=None):
         'page_unique': variant.sku,
         'page_url': product_page_url(product, variant),
         'product_group_id': str(product.pk),
-        'title': product.title[:500 - len(UNISEX_SUFFIX)] + UNISEX_SUFFIX,
+        'title': product.title[: 500 - len(UNISEX_SUFFIX)] + UNISEX_SUFFIX,
         'subtitle': None,
         'current_price': current_price,
         'old_price': old_price,

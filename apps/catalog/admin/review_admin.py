@@ -24,7 +24,7 @@ class ReviewAdmin(ModelAdmin):
     search_fields = (
         'comment',
         'user__phone',
-        'product__title',
+        'product__translations__title',
         'product__slug',
     )
     search_help_text = _('Search by comment text, contact number, product slug or product title')

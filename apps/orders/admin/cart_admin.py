@@ -104,7 +104,7 @@ class CartAdmin(ModelAdmin):
 class CartItemAdmin(ModelAdmin):
     autocomplete_fields = ('cart', 'variant')
     list_select_related = ('cart', 'variant', 'variant__product', 'variant__size')
-    search_fields = ('variant__sku', 'variant__product__title', 'cart__user__phone')
+    search_fields = ('variant__sku', 'variant__product__translations__title', 'cart__user__phone')
     list_display = ('id', 'cart_owner', 'product', 'size', 'quantity', 'price', 'line_total', 'created_at')
     readonly_fields = ('created_at',)
 

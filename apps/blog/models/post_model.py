@@ -90,6 +90,13 @@ class Post(models.Model):
 
     title = models.CharField(_('title'), max_length=255)
     slug = models.SlugField(_('slug'), max_length=280, unique=True, blank=True)
+    language = models.CharField(
+        _('language'),
+        max_length=10,
+        choices=settings.CONTENT_LANGUAGES,
+        default=settings.DEFAULT_CONTENT_LANGUAGE,
+        db_index=True,
+    )
     author = models.ForeignKey(
         settings.AUTH_USER_MODEL,
         on_delete=models.SET_NULL,

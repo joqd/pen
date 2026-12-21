@@ -1,9 +1,10 @@
 from django.db import models
 from django.utils.translation import gettext_lazy as _
 
+from .translation_model import TranslatableContentMixin
 
-class Category(models.Model):
-    title = models.CharField(_('title'), max_length=255)
+
+class Category(TranslatableContentMixin, models.Model):
     slug = models.SlugField(_('slug'), max_length=255, unique=True)
     parent = models.ForeignKey(
         'self',
@@ -13,8 +14,6 @@ class Category(models.Model):
         null=True,
         verbose_name=_('parent'),
     )
-    short_description = models.CharField(_('short description'), max_length=320, blank=True)
-    description = models.TextField(_('description'), blank=True)
     image = models.ImageField(_('image'), upload_to='catalog/category/', blank=True, null=True)
     image_dark = models.ImageField(_('image dark'), upload_to='catalog/category/', blank=True, null=True)
     is_active = models.BooleanField(_('is active'), default=True)
@@ -25,7 +24,7 @@ class Category(models.Model):
     class Meta:
         verbose_name = _('category')
         verbose_name_plural = _('categories')
-        ordering = ['title']
+        ordering = ['id']
         indexes = [
             models.Index(fields=['parent', 'is_active']),
         ]
@@ -35,6 +34,3 @@ class Category(models.Model):
                 name='catalog_category_parent_not_self',
             )
         ]
-
-    def __str__(self) -> str:
-        return self.title

@@ -16,7 +16,7 @@ class CustomerGalleryAdmin(ModelAdmin):
     search_fields = (
         'customer_name',
         'caption',
-        'product__title',
+        'product__translations__title',
         'product__slug',
     )
 
@@ -80,7 +80,7 @@ class CustomerGalleryAdmin(ModelAdmin):
     )
 
     def get_queryset(self, request):
-        return super().get_queryset(request).select_related('product')
+        return super().get_queryset(request).select_related('product').prefetch_related('product__translations')
 
     @display(description=_('image'))
     def preview(self, obj):
