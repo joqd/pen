@@ -24,6 +24,7 @@ from apps.orders.serializers.payment_serializer import (
     CreatePaymentSerializer,
     GatewaySerializer,
     OrderAddressUpdateSerializer,
+    OrderListPaginationSerializer,
     OrderListSerializer,
     OrderSerializer,
     UpdateOrderItemQuantitySerializer,
@@ -71,6 +72,7 @@ class OrderListCreateAPIView(APIView):
 
     @extend_schema(
         summary='List my orders',
+        operation_id='orders_list',
         description=(
             'Returns a paginated list of every order the authenticated user '
             'has ever placed, most recent first. Supports filtering by '
@@ -83,6 +85,7 @@ class OrderListCreateAPIView(APIView):
                 type=str,
                 location=OpenApiParameter.QUERY,
                 required=False,
+                enum=[value for value, _ in Order.Status.choices],
                 description='Filter orders by status.',
             ),
             OpenApiParameter(
@@ -100,7 +103,7 @@ class OrderListCreateAPIView(APIView):
                 description='Number of orders per page. Maximum: 100.',
             ),
         ],
-        # responses={200: OrderListSerializer(many=True)},
+        responses={200: OrderListPaginationSerializer},
     )
     def get(self, request):
         queryset = Order.objects.filter(user=request.user).annotate(items_count=Count('items')).order_by('-created_at')
@@ -194,6 +197,7 @@ class OrderDetailAPIView(APIView):
         'or refunded cannot be cancelled through this endpoint.'
     ),
     parameters=[OpenApiParameter(name='token', type=str, location=OpenApiParameter.PATH)],
+    request=None,
     responses={
         200: OrderSerializer,
         400: OpenApiResponse(description='Order is not in a cancellable state.'),
@@ -302,26 +306,32 @@ class OrderItemCreateAPIView(APIView):
         return Response(OrderSerializer(order).data, status=status.HTTP_201_CREATED)
 
 
-@extend_schema(
-    tags=['Orders'],
-    summary='Update or remove a line item on a pending order',
-    description=(
-        'PATCH changes the quantity of an existing line item. DELETE '
-        'removes it entirely (refused if it is the last remaining item - '
-        'cancel the order instead). Both are only allowed while the order '
-        'is `pending_payment`, adjust reserved stock and totals '
-        'accordingly, and invalidate any PENDING payment attempt.'
-    ),
-    parameters=[
-        OpenApiParameter(name='token', type=str, location=OpenApiParameter.PATH),
-        OpenApiParameter(name='item_id', type=int, location=OpenApiParameter.PATH),
-    ],
-)
+@extend_schema(tags=['Orders'])
 class OrderItemUpdateDeleteAPIView(APIView):
     """PATCH/DELETE /api/orders/{token}/items/{item_id}/"""
 
     permission_classes = [IsAuthenticated]
 
+    @extend_schema(
+        summary='Update or remove a line item on a pending order',
+        description=(
+            'PATCH changes the quantity of an existing line item. DELETE '
+            'removes it entirely (refused if it is the last remaining item - '
+            'cancel the order instead). Both are only allowed while the order '
+            'is `pending_payment`, adjust reserved stock and totals '
+            'accordingly, and invalidate any PENDING payment attempt.'
+        ),
+        parameters=[
+            OpenApiParameter(name='token', type=str, location=OpenApiParameter.PATH),
+            OpenApiParameter(name='item_id', type=int, location=OpenApiParameter.PATH),
+        ],
+        request=UpdateOrderItemQuantitySerializer,
+        responses={
+            200: OrderSerializer,
+            400: OpenApiResponse(description='Invalid quantity, missing item, or order no longer editable.'),
+            404: OpenApiResponse(description='No such order for this user.'),
+        },
+    )
     def patch(self, request, token, item_id):
         order = get_object_or_404(Order, token=token, user=request.user)
 
@@ -342,6 +352,19 @@ class OrderItemUpdateDeleteAPIView(APIView):
         order.refresh_from_db()
         return Response(OrderSerializer(order).data)
 
+    @extend_schema(
+        summary='Remove a line item from a pending order',
+        parameters=[
+            OpenApiParameter(name='token', type=str, location=OpenApiParameter.PATH),
+            OpenApiParameter(name='item_id', type=int, location=OpenApiParameter.PATH),
+        ],
+        request=None,
+        responses={
+            200: OrderSerializer,
+            400: OpenApiResponse(description='Item is the last line item or order is no longer editable.'),
+            404: OpenApiResponse(description='No such order for this user.'),
+        },
+    )
     def delete(self, request, token, item_id):
         order = get_object_or_404(Order, token=token, user=request.user)
 
@@ -469,6 +492,7 @@ class PaymentCreateAPIView(APIView):
         OpenApiParameter(name='Authority', type=str, location=OpenApiParameter.QUERY, required=False),
         OpenApiParameter(name='Status', type=str, location=OpenApiParameter.QUERY, required=False),
     ],
+    request=None,
     responses={
         302: OpenApiResponse(
             description=(

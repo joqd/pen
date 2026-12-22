@@ -5,10 +5,11 @@ from rest_framework.permissions import AllowAny
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
+from apps.seo.serializers.site_schema_serializer import SiteSchemaSerializer
 from apps.seo.views.schema_builders_view import OrganizationSchemaBuilder, WebsiteSchemaBuilder
 
 
-@extend_schema(tags=['SEO'])
+@extend_schema(tags=['SEO'], responses=SiteSchemaSerializer)
 @method_decorator(cache_page(60 * 60 * 6), name='dispatch')
 class SiteSchemaView(APIView):
     permission_classes = [AllowAny]

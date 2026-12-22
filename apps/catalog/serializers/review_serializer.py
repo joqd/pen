@@ -12,9 +12,12 @@ class ReviewUserSerializer(serializers.Serializer):
 
 
 class ReviewProductSerializer(serializers.Serializer):
-    id = serializers.IntegerField()
-    title = serializers.CharField()
-    slug = serializers.SlugField()
+    id = serializers.IntegerField(read_only=True)
+    title = serializers.SerializerMethodField()
+    slug = serializers.SlugField(read_only=True)
+
+    def get_title(self, obj) -> str:
+        return obj.localized('title', self.context.get('content_language'))
 
 
 class ReviewReadSerializer(serializers.ModelSerializer):
@@ -36,6 +39,13 @@ class ReviewReadSerializer(serializers.ModelSerializer):
             'updated_at',
         )
         read_only_fields = fields
+
+
+class ReviewPaginationSerializer(serializers.Serializer):
+    count = serializers.IntegerField()
+    next = serializers.URLField(allow_null=True)
+    previous = serializers.URLField(allow_null=True)
+    results = ReviewReadSerializer(many=True)
 
 
 class ReviewWriteSerializer(serializers.ModelSerializer):

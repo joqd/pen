@@ -9,7 +9,7 @@ from rest_framework import filters, viewsets
 from rest_framework.permissions import AllowAny
 from rest_framework.response import Response
 
-from apps.core.languages import get_request_language
+from apps.core.api import ContentLanguageMixin
 
 from ..models.post_model import Post
 from ..serializers.post_serializer import (
@@ -53,7 +53,7 @@ class PostFilter(django_filters.FilterSet):
 
 
 @extend_schema(tags=['Posts'])
-class PostViewSet(viewsets.ReadOnlyModelViewSet):
+class PostViewSet(ContentLanguageMixin, viewsets.ReadOnlyModelViewSet):
     permission_classes = [AllowAny]
     queryset = Post.objects.select_related(
         'author',
@@ -71,7 +71,7 @@ class PostViewSet(viewsets.ReadOnlyModelViewSet):
             .filter(
                 status=Post.Status.PUBLISHED,
                 published_at__lte=timezone.now(),
-                language=get_request_language(self.request),
+                language=self.get_content_language(),
             )
         )
 

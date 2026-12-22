@@ -15,7 +15,7 @@ class WishlistItemSerializer(serializers.ModelSerializer):
         model = WishlistItem
         fields = ('slug', 'title', 'created_at')
 
-    def get_title(self, obj):
+    def get_title(self, obj) -> str:
         return obj.product.localized('title', self.context.get('content_language'))
 
 

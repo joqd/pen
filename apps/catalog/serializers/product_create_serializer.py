@@ -88,10 +88,33 @@ class ProductTranslationInputSerializer(serializers.Serializer):
 
 
 class ProductCreateSerializer(serializers.ModelSerializer):
-    title = serializers.CharField(max_length=255, required=False, allow_blank=True)
-    short_description = serializers.CharField(max_length=320, required=False, allow_blank=True)
-    description = serializers.CharField(required=False, allow_blank=True)
-    translations = serializers.DictField(child=ProductTranslationInputSerializer(), required=False, write_only=True)
+    title = serializers.CharField(
+        max_length=255,
+        required=False,
+        allow_blank=True,
+        help_text='Title in the default content language.',
+    )
+    short_description = serializers.CharField(
+        max_length=320,
+        required=False,
+        allow_blank=True,
+        help_text='Short description in the default content language.',
+    )
+    description = serializers.CharField(
+        required=False,
+        allow_blank=True,
+        help_text='Description in the default content language.',
+    )
+    translations = serializers.DictField(
+        child=ProductTranslationInputSerializer(),
+        required=False,
+        write_only=True,
+        help_text=(
+            'Optional translations keyed by content language code (e.g. {"en": {"title": "...", '
+            '"short_description": "...", "description": "..."}}). Values for the default language '
+            'may be omitted here if provided in the top-level fields.'
+        ),
+    )
     slug = serializers.SlugField(max_length=255, required=False, allow_unicode=True)
     category = serializers.PrimaryKeyRelatedField(queryset=Category.objects.all(), required=False, allow_null=True)
     collections = serializers.PrimaryKeyRelatedField(queryset=Collection.objects.all(), many=True, required=False)

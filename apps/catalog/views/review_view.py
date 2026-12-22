@@ -2,12 +2,14 @@ from drf_spectacular.utils import extend_schema
 from rest_framework import permissions, viewsets
 from rest_framework.exceptions import PermissionDenied
 
+from apps.core.api import ContentLanguageMixin
+
 from ..models import Review, ReviewStatus
 from ..serializers import ReviewReadSerializer, ReviewWriteSerializer
 
 
 @extend_schema(tags=['Reviews'])
-class ReviewViewSet(viewsets.ModelViewSet):
+class ReviewViewSet(ContentLanguageMixin, viewsets.ModelViewSet):
     permission_classes = (permissions.IsAuthenticatedOrReadOnly,)
 
     def get_queryset(self):

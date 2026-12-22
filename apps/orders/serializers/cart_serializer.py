@@ -37,10 +37,10 @@ class CartItemSerializer(serializers.ModelSerializer):
             'compare_price',
         )
 
-    def get_product_title(self, obj):
+    def get_product_title(self, obj) -> str:
         return obj.variant.product.localized('title', self.context.get('content_language'))
 
-    def get_image(self, obj):
+    def get_image(self, obj) -> str | None:
         image = obj.variant.product.images.filter(is_primary=True).first() or obj.variant.product.images.first()
 
         if not image:
@@ -52,7 +52,7 @@ class CartItemSerializer(serializers.ModelSerializer):
 
         return image.image.url
 
-    def get_available_stock(self, obj):
+    def get_available_stock(self, obj) -> int:
         return obj.variant.available_stock
 
 
@@ -69,5 +69,5 @@ class CartSerializer(serializers.ModelSerializer):
             'total_price',
         )
 
-    def get_total_price(self, obj):
+    def get_total_price(self, obj) -> int:
         return sum(item.variant.price * item.quantity for item in obj.items.all())

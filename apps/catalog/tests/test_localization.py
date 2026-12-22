@@ -1,7 +1,18 @@
 from django.test import TestCase
 from rest_framework.test import APIClient
 
-from apps.catalog.models import Category, Collection, Product, ProductStatus, ProductTranslation
+from apps.accounts.models import User
+from apps.catalog.models import (
+    Category,
+    Collection,
+    Product,
+    ProductSize,
+    ProductStatus,
+    ProductTranslation,
+    ProductVariant,
+    Review,
+    ReviewStatus,
+)
 from apps.catalog.serializers.product_create_serializer import ProductCreateSerializer
 
 
@@ -96,3 +107,34 @@ class CatalogLocalizationTests(TestCase):
         product = serializer.save()
         self.assertEqual(product.localized('title'), 'محصول جدید')
         self.assertEqual(product.localized('title', 'en'), 'New product')
+
+    def test_product_reviews_use_requested_language(self):
+        user = User.objects.create_user(phone='09120000001', full_name='Test User')
+        Review.objects.create(
+            user=user,
+            product=self.product,
+            rating=5,
+            comment='Great',
+            status=ReviewStatus.APPROVED,
+        )
+
+        response = self.client.get(f'/api/products/{self.product.slug}/reviews/?lang=en', HTTP_HOST='localhost')
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.json()['results'][0]['product']['title'], 'Linen shirt')
+
+        response = self.client.get('/api/reviews/?lang=en', HTTP_HOST='localhost')
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.json()['results'][0]['product']['title'], 'Linen shirt')
+
+        response = self.client.get('/api/reviews/?lang=fa', HTTP_HOST='localhost')
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.json()['results'][0]['product']['title'], 'پیراهن کتان')
+
+    def test_product_variant_endpoint_does_not_leak_default_language(self):
+        size = ProductSize.objects.create(name='M', label='M')
+        ProductVariant.objects.create(product=self.product, size=size, stock=3, is_active=True)
+
+        response = self.client.get(f'/api/products/{self.product.slug}/?lang=en', HTTP_HOST='localhost')
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.json()['title'], 'Linen shirt')
+        self.assertEqual(response.json()['variants'][0]['size_name'], 'M')

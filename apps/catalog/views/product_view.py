@@ -17,6 +17,7 @@ from ..models.product_model import ProductImage, ProductVariant
 from ..serializers import (
     ProductDetailSerializer,
     ProductListSerializer,
+    ReviewPaginationSerializer,
     ReviewReadSerializer,
 )
 
@@ -216,7 +217,26 @@ class ProductViewSet(ContentLanguageMixin, viewsets.ReadOnlyModelViewSet):
     def retrieve(self, request, *args, **kwargs):
         return super().retrieve(request, *args, **kwargs)
 
-    @extend_schema(tags=['Products'], responses=ReviewReadSerializer(many=True))
+    @extend_schema(
+        tags=['Products'],
+        parameters=[
+            OpenApiParameter(
+                name='page',
+                type=int,
+                location=OpenApiParameter.QUERY,
+                required=False,
+                description='Page number.',
+            ),
+            OpenApiParameter(
+                name='page_size',
+                type=int,
+                location=OpenApiParameter.QUERY,
+                required=False,
+                description='Number of reviews per page. Maximum: 100.',
+            ),
+        ],
+        responses=ReviewPaginationSerializer,
+    )
     @action(detail=True, methods=['get'], url_path='reviews', pagination_class=StandardPagination)
     def reviews(self, request, slug=None):
         product = self.get_object()
@@ -233,8 +253,8 @@ class ProductViewSet(ContentLanguageMixin, viewsets.ReadOnlyModelViewSet):
 
         page = self.paginate_queryset(qs)
         if page is not None:
-            serializer = ReviewReadSerializer(page, many=True, context={'request': request})
+            serializer = ReviewReadSerializer(page, many=True, context=self.get_serializer_context())
             return self.get_paginated_response(serializer.data)
 
-        serializer = ReviewReadSerializer(qs, many=True, context={'request': request})
+        serializer = ReviewReadSerializer(qs, many=True, context=self.get_serializer_context())
         return Response(serializer.data)

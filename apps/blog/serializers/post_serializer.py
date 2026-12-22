@@ -1,6 +1,7 @@
 from rest_framework import serializers
 
 from apps.accounts.models.user_model import User
+from apps.catalog.serializers.localization import LocalizedContentSerializerMixin
 from apps.catalog.serializers.product_serializer import ProductListSerializer
 from apps.seo.serializers.metatag_serializer import MetaTagSerializer
 from apps.seo.views.schema_builders_view import ArticleSchemaBuilder, BreadcrumbSchemaBuilder
@@ -10,7 +11,7 @@ from ..services.related_products import get_related_products_queryset
 
 
 class PostMediaSerializer(serializers.ModelSerializer):
-    is_video = serializers.ReadOnlyField()
+    is_video = serializers.BooleanField(read_only=True)
 
     class Meta:
         model = PostMedia
@@ -31,8 +32,8 @@ class AuthorSerializer(serializers.ModelSerializer):
         )
 
 
-class PostListSerializer(serializers.ModelSerializer):
-    category = serializers.StringRelatedField()
+class PostListSerializer(LocalizedContentSerializerMixin, serializers.ModelSerializer):
+    category = serializers.SerializerMethodField()
     author = AuthorSerializer()
     featured_image = serializers.SerializerMethodField()
 
@@ -52,7 +53,12 @@ class PostListSerializer(serializers.ModelSerializer):
             'view_count',
         )
 
-    def get_featured_image(self, obj):
+    def get_category(self, obj) -> str | None:
+        if not obj.category_id:
+            return None
+        return self.localized(obj.category, 'title')
+
+    def get_featured_image(self, obj) -> str | None:
         if not obj.featured_image:
             return None
 
@@ -97,7 +103,7 @@ class PostDetailSerializer(serializers.ModelSerializer):
             'updated_at',
         )
 
-    def get_featured_image(self, obj):
+    def get_featured_image(self, obj) -> str | None:
         if not obj.featured_image:
             return None
 

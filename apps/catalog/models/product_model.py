@@ -166,11 +166,11 @@ class ProductVariant(models.Model):
         return f'{self.product.title} - {self.sku}'
 
     @property
-    def available_stock(self):
+    def available_stock(self) -> int:
         return self.stock - self.reserved_stock
 
     @property
-    def price(self):
+    def price(self) -> int | None:
         """
         Computed local-currency price = base_price_usd * latest USD rate,
         rounded to the nearest PRICE_ROUNDING_STEP.
@@ -182,7 +182,7 @@ class ProductVariant(models.Model):
         return self._compute_local_price(self.base_price_usd)
 
     @property
-    def compare_price(self):
+    def compare_price(self) -> int | None:
         """
         Computed local-currency compare price, same rules as `price`.
         Returns None when there's no discount set (compare_price_usd is
@@ -203,7 +203,7 @@ class ProductVariant(models.Model):
         return price
 
     @classmethod
-    def compute_price_from_usd(cls, usd_value):
+    def compute_price_from_usd(cls, usd_value) -> int | None:
         """
         Public helper to convert a raw USD amount (e.g. an aggregated
         Min/Max of base_price_usd across variants) into the rounded local

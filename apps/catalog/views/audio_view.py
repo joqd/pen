@@ -17,7 +17,7 @@ class AudioListView(ListAPIView):
     serializer_class = AudioSerializer
 
 
-@extend_schema(tags=['Audios'])
+@extend_schema(tags=['Audios'], responses=AudioSerializer)
 class NextAudioView(APIView):
     permission_classes = [AllowAny]
 
@@ -37,7 +37,7 @@ class NextAudioView(APIView):
         return Response(serializer.data)
 
 
-@extend_schema(tags=['Audios'])
+@extend_schema(tags=['Audios'], responses=AudioSerializer)
 class PreviousAudioView(APIView):
     permission_classes = [AllowAny]
 
@@ -57,7 +57,7 @@ class PreviousAudioView(APIView):
         return Response(serializer.data)
 
 
-@extend_schema(tags=['Audios'])
+@extend_schema(tags=['Audios'], responses=AudioSerializer)
 class RandomAudioView(APIView):
     permission_classes = [AllowAny]
 

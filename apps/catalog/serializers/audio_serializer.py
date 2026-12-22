@@ -17,7 +17,7 @@ class AudioSerializer(serializers.ModelSerializer):
             'cover',
         )
 
-    def get_url(self, obj):
+    def get_url(self, obj) -> str:
         request = self.context.get('request')
 
         if request:
@@ -25,7 +25,7 @@ class AudioSerializer(serializers.ModelSerializer):
 
         return obj.audio.url
 
-    def get_cover(self, obj):
+    def get_cover(self, obj) -> str:
         request = self.context.get('request')
 
         if request:

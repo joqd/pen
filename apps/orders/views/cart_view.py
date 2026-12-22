@@ -11,7 +11,7 @@ from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from apps.catalog.models import ProductVariant
-from apps.core.languages import get_request_language
+from apps.core.api import ContentLanguageMixin
 
 from ..models import CartItem
 from ..serializers.cart_serializer import (
@@ -23,7 +23,7 @@ from ..services.cart_service import CartService
 from .mixins import CartMixin
 
 
-class CartView(CartMixin, APIView):
+class CartView(CartMixin, ContentLanguageMixin, APIView):
     permission_classes = [AllowAny]
 
     @extend_schema(
@@ -41,7 +41,7 @@ class CartView(CartMixin, APIView):
         cart = self.get_cart(request)
         serializer = CartSerializer(
             cart,
-            context={'request': request, 'content_language': get_request_language(request)},
+            context=self.get_serializer_context(),
         )
 
         response = Response(serializer.data)
@@ -58,7 +58,7 @@ class CartView(CartMixin, APIView):
         return response
 
 
-class CartItemCreateView(CartMixin, APIView):
+class CartItemCreateView(CartMixin, ContentLanguageMixin, APIView):
     permission_classes = [AllowAny]
 
     @extend_schema(
@@ -94,12 +94,12 @@ class CartItemCreateView(CartMixin, APIView):
         cart.refresh_from_db()
         serializer = CartSerializer(
             cart,
-            context={'request': request, 'content_language': get_request_language(request)},
+            context=self.get_serializer_context(),
         )
         return Response(serializer.data, status=status.HTTP_201_CREATED)
 
 
-class CartItemView(CartMixin, APIView):
+class CartItemView(CartMixin, ContentLanguageMixin, APIView):
     permission_classes = [AllowAny]
 
     @extend_schema(
@@ -135,7 +135,7 @@ class CartItemView(CartMixin, APIView):
         cart.refresh_from_db()
         serializer = CartSerializer(
             cart,
-            context={'request': request, 'content_language': get_request_language(request)},
+            context=self.get_serializer_context(),
         )
         return Response(serializer.data, status=status.HTTP_200_OK)
 
@@ -168,6 +168,6 @@ class CartItemView(CartMixin, APIView):
         cart.refresh_from_db()
         serializer = CartSerializer(
             cart,
-            context={'request': request, 'content_language': get_request_language(request)},
+            context=self.get_serializer_context(),
         )
         return Response(serializer.data, status=status.HTTP_200_OK)

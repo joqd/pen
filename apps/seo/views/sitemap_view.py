@@ -1,3 +1,4 @@
+from django.conf import settings
 from drf_spectacular.utils import extend_schema
 from rest_framework import serializers
 from rest_framework.generics import ListAPIView
@@ -7,7 +8,7 @@ from apps.blog.models.post_model import Post
 from apps.catalog.models.category_model import Category
 from apps.catalog.models.collection_model import Collection
 from apps.catalog.models.product_model import Product, ProductStatus
-from apps.core.languages import get_request_language
+from apps.core.api import ContentLanguageMixin
 
 
 class SitemapItemSerializer(serializers.Serializer):
@@ -28,11 +29,11 @@ class BaseSitemapView(ListAPIView):
 
 class PostSitemapItemSerializer(serializers.Serializer):
     slug = serializers.CharField()
-    language = serializers.CharField()
+    language = serializers.ChoiceField(choices=settings.CONTENT_LANGUAGES)
     updated_at = serializers.DateTimeField()
 
 
-class PostSitemapView(BaseSitemapView):
+class PostSitemapView(ContentLanguageMixin, BaseSitemapView):
     serializer_class = PostSitemapItemSerializer
 
     @extend_schema(
@@ -46,7 +47,7 @@ class PostSitemapView(BaseSitemapView):
     def get_queryset(self):
         return Post.objects.filter(
             status=Post.Status.PUBLISHED,
-            language=get_request_language(self.request),
+            language=self.get_content_language(),
         ).only('slug', 'language', 'updated_at')
 
 

@@ -38,6 +38,12 @@ tasks:
       - uv run ruff check .
     silent: true
 
+  schema-check:
+    desc: Validate OpenAPI schema and fail on warnings or errors
+    cmds:
+      - uv run python manage.py spectacular --validate --fail-on-warn > /dev/null
+    silent: true
+
   export-deps:
     desc: Export dependencies in requirements-txt
     cmds:

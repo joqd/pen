@@ -15,6 +15,7 @@ class LogoutAPIView(APIView):
         tags=['Auth'],
         summary='Logout current user',
         description='Invalidate the current session and log out the authenticated user.',
+        request=None,
         responses={
             200: OpenApiResponse(
                 response=DetailResponseSerializer,

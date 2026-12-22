@@ -10,7 +10,7 @@ from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from apps.catalog.models import Product
-from apps.core.languages import get_request_language
+from apps.core.api import ContentLanguageMixin
 from apps.orders.models import WishlistItem
 from apps.orders.serializers.wishlist_serializer import (
     AddWishlistItemSerializer,
@@ -19,7 +19,7 @@ from apps.orders.serializers.wishlist_serializer import (
 from apps.orders.services.wishlist_service import WishlistService
 
 
-class WishlistView(APIView):
+class WishlistView(ContentLanguageMixin, APIView):
     permission_classes = [IsAuthenticated]
 
     @extend_schema(
@@ -41,12 +41,12 @@ class WishlistView(APIView):
         serializer = WishlistItemSerializer(
             items,
             many=True,
-            context={'content_language': get_request_language(request)},
+            context=self.get_serializer_context(),
         )
         return Response(serializer.data)
 
 
-class WishlistItemCreateView(APIView):
+class WishlistItemCreateView(ContentLanguageMixin, APIView):
     permission_classes = [IsAuthenticated]
 
     @extend_schema(
@@ -92,13 +92,13 @@ class WishlistItemCreateView(APIView):
             WishlistItemSerializer(
                 items,
                 many=True,
-                context={'content_language': get_request_language(request)},
+                context=self.get_serializer_context(),
             ).data,
             status=status.HTTP_201_CREATED,
         )
 
 
-class WishlistItemView(APIView):
+class WishlistItemView(ContentLanguageMixin, APIView):
     permission_classes = [IsAuthenticated]
 
     @extend_schema(
@@ -141,7 +141,7 @@ class WishlistItemView(APIView):
             WishlistItemSerializer(
                 items,
                 many=True,
-                context={'content_language': get_request_language(request)},
+                context=self.get_serializer_context(),
             ).data,
             status=status.HTTP_200_OK,
         )

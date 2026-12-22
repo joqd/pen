@@ -6,7 +6,12 @@ from rest_framework.permissions import AllowAny
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
-from apps.accounts.serializers import LoginSerializer, VerifyOTPSerializer
+from apps.accounts.serializers import (
+    LoginResponseSerializer,
+    LoginSerializer,
+    VerifyOTPResponseSerializer,
+    VerifyOTPSerializer,
+)
 from apps.accounts.services.otp_service import OTPService
 from apps.accounts.services.sms_service import SMSService
 from apps.accounts.throttles import (
@@ -16,6 +21,7 @@ from apps.accounts.throttles import (
     OTPThrottledMixin,
 )
 from apps.orders.services.cart_service import CartService
+from program.core.serializers import ErrorResponseSerializer
 
 User = get_user_model()
 
@@ -34,6 +40,7 @@ class LoginAPIView(OTPThrottledMixin, APIView):
             'Rate limited per phone number and per IP address.'
         ),
         request=LoginSerializer,
+        responses={200: LoginResponseSerializer},
         examples=[
             OpenApiExample(
                 name='Request Example',
@@ -74,6 +81,7 @@ class ResendOTPAPIView(OTPThrottledMixin, APIView):
             'endpoint to prevent SMS abuse.'
         ),
         request=LoginSerializer,
+        responses={200: LoginResponseSerializer},
         examples=[
             OpenApiExample(
                 name='Request Example',
@@ -124,6 +132,10 @@ class VerifyOTPAPIView(APIView):
             'is new or does not have a name yet. Existing names are not changed here.'
         ),
         request=VerifyOTPSerializer,
+        responses={
+            200: VerifyOTPResponseSerializer,
+            400: ErrorResponseSerializer,
+        },
         examples=[
             OpenApiExample(
                 name='Request Example with name',

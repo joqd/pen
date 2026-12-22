@@ -16,14 +16,14 @@ class ProductImageSerializer(serializers.ModelSerializer):
         read_only_fields = fields
 
 
-class SizeAttributeSerializer(serializers.ModelSerializer):
+class ProductVariantSizeAttributeSerializer(serializers.ModelSerializer):
     class Meta:
         model = SizeAttribute
         fields = ['key', 'value', 'sort_order']
 
 
-class ProductSizeSerializer(serializers.ModelSerializer):
-    attributes = SizeAttributeSerializer(many=True)
+class ProductVariantSizeSerializer(serializers.ModelSerializer):
+    attributes = ProductVariantSizeAttributeSerializer(many=True)
 
     class Meta:
         model = ProductSize
@@ -32,7 +32,7 @@ class ProductSizeSerializer(serializers.ModelSerializer):
 
 class ProductVariantSerializer(serializers.ModelSerializer):
     size_name = serializers.CharField(source='size.name', read_only=True)
-    size = ProductSizeSerializer(read_only=True)
+    size = ProductVariantSizeSerializer(read_only=True)
 
     class Meta:
         model = ProductVariant
@@ -62,13 +62,13 @@ class ProductListSerializer(LocalizedContentSerializerMixin, serializers.ModelSe
         ]
         read_only_fields = fields
 
-    def get_title(self, obj):
+    def get_title(self, obj) -> str:
         return self.localized(obj, 'title')
 
-    def get_short_description(self, obj):
+    def get_short_description(self, obj) -> str:
         return self.localized(obj, 'short_description')
 
-    def get_collections_list(self, obj):
+    def get_collections_list(self, obj) -> list[str]:
         return [self.localized(collection, 'title') for collection in obj.collections.all()]
 
 
@@ -81,10 +81,10 @@ class CategoryMinimalSerializer(LocalizedContentSerializerMixin, serializers.Mod
         fields = ['id', 'title', 'slug', 'short_description', 'image', 'image_dark', 'is_active', 'parent']
         read_only_fields = fields
 
-    def get_title(self, obj):
+    def get_title(self, obj) -> str:
         return self.localized(obj, 'title')
 
-    def get_short_description(self, obj):
+    def get_short_description(self, obj) -> str:
         return self.localized(obj, 'short_description')
 
 
@@ -127,16 +127,16 @@ class ProductDetailSerializer(LocalizedContentSerializerMixin, serializers.Model
         ]
         read_only_fields = fields
 
-    def get_title(self, obj):
+    def get_title(self, obj) -> str:
         return self.localized(obj, 'title')
 
-    def get_short_description(self, obj):
+    def get_short_description(self, obj) -> str:
         return self.localized(obj, 'short_description')
 
-    def get_description(self, obj):
+    def get_description(self, obj) -> str:
         return self.localized(obj, 'description')
 
-    def get_is_in_wishlist(self, obj):
+    def get_is_in_wishlist(self, obj) -> bool:
         request = self.context.get('request')
 
         if not request or not request.user.is_authenticated:
@@ -144,7 +144,7 @@ class ProductDetailSerializer(LocalizedContentSerializerMixin, serializers.Model
 
         return request.user.wishlist_items.filter(product_id=obj.id).exists()
 
-    def get_audio(self, obj):
+    def get_audio(self, obj) -> dict | None:
         if not hasattr(obj, 'audio'):
             return None
 

@@ -16,10 +16,10 @@ class CollectionListSerializer(LocalizedContentSerializerMixin, serializers.Mode
         fields = ['id', 'title', 'slug', 'short_description', 'image', 'image_dark', 'is_active', 'parent']
         read_only_fields = fields
 
-    def get_title(self, obj):
+    def get_title(self, obj) -> str:
         return self.localized(obj, 'title')
 
-    def get_short_description(self, obj):
+    def get_short_description(self, obj) -> str:
         return self.localized(obj, 'short_description')
 
 
@@ -55,13 +55,13 @@ class CollectionDetailSerializer(LocalizedContentSerializerMixin, serializers.Mo
         ]
         read_only_fields = fields
 
-    def get_title(self, obj):
+    def get_title(self, obj) -> str:
         return self.localized(obj, 'title')
 
-    def get_short_description(self, obj):
+    def get_short_description(self, obj) -> str:
         return self.localized(obj, 'short_description')
 
-    def get_description(self, obj):
+    def get_description(self, obj) -> str:
         return self.localized(obj, 'description')
 
     def get_json_ld(self, obj) -> dict:

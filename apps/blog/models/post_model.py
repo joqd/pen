@@ -222,5 +222,5 @@ class PostMedia(models.Model):
         return self.file.name
 
     @property
-    def is_video(self):
+    def is_video(self) -> bool:
         return self.file.name.lower().endswith(self.VIDEO_EXTENSIONS)

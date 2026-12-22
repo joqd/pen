@@ -1,5 +1,6 @@
 from django import forms
 from django.conf import settings
+from unfold.widgets import UnfoldAdminTextareaWidget, UnfoldAdminTextInputWidget
 
 from apps.core.languages import get_content_language_codes
 
@@ -21,9 +22,18 @@ def translation_fields(language: str) -> tuple[str, ...]:
 
 def _field_for(field: str, language: str, label: str):
     if field == 'description':
-        return forms.CharField(label=label, required=False, widget=forms.Textarea(attrs={'rows': 4}))
+        return forms.CharField(
+            label=label,
+            required=False,
+            widget=UnfoldAdminTextareaWidget(attrs={'rows': 4}),
+        )
     max_length = 320 if field == 'short_description' else 255
-    return forms.CharField(label=label, max_length=max_length, required=False)
+    return forms.CharField(
+        label=label,
+        max_length=max_length,
+        required=False,
+        widget=UnfoldAdminTextInputWidget(),
+    )
 
 
 class TranslatableContentForm(forms.ModelForm):

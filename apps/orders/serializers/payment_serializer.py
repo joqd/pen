@@ -13,7 +13,7 @@ class OrderItemSerializer(serializers.ModelSerializer):
         fields = ['id', 'title', 'sku', 'options', 'quantity', 'unit_price', 'total_price', 'image']
         read_only_fields = fields
 
-    def get_image(self, obj):
+    def get_image(self, obj) -> str | None:
         image = obj.variant.product.images.filter(is_primary=True).first() or obj.variant.product.images.first()
 
         if not image:
@@ -90,6 +90,13 @@ class OrderListSerializer(serializers.ModelSerializer):
             'created_at',
         ]
         read_only_fields = fields
+
+
+class OrderListPaginationSerializer(serializers.Serializer):
+    count = serializers.IntegerField()
+    next = serializers.URLField(allow_null=True)
+    previous = serializers.URLField(allow_null=True)
+    results = OrderListSerializer(many=True)
 
 
 class CreateOrderSerializer(serializers.Serializer):

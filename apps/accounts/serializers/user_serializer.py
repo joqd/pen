@@ -36,6 +36,12 @@ class VerifyOTPSerializer(serializers.Serializer):
     full_name = full_name_field()
 
 
+class VerifyOTPResponseSerializer(serializers.Serializer):
+    id = serializers.IntegerField()
+    phone = serializers.CharField(max_length=14)
+    full_name = serializers.CharField(max_length=150, allow_blank=True)
+
+
 class UserUpdateSerializer(serializers.ModelSerializer):
     class Meta:
         model = User

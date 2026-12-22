@@ -83,8 +83,10 @@ Customer-facing content languages are configured separately from Django's UI loc
 - Read APIs select the content language with the explicit `lang` query parameter, e.g. `?lang=en`. Missing `lang` defaults to `fa`; an unsupported value returns `400`.
 - Products, categories, and collections store their `title`, `short_description`, and `description` in per-language translation tables (`ProductTranslation`, `CategoryTranslation`, `CollectionTranslation`). Language-neutral fields such as `slug`, prices, images, relations, and publication flags remain on the base model.
 - Translated text falls back per field to the default language when the requested language or field is empty.
-- Blog posts are single-language: `Post.language` stores the post's own language, and the public post endpoints filter by the requested `lang` (a post is not returned outside its language). Blog sitemap and post category labels follow the post language.
-- JSON-LD, breadcrumbs, cart/wishlist product titles, and Torob feed text use the resolved language.
+- Blog posts are single-language: `Post.language` stores the post's own language, and the public post endpoints filter by the requested `lang` (a post is not returned outside its language). Blog sitemap, post category labels, and related products follow the requested language.
+- Review nested product titles, JSON-LD, breadcrumbs, cart/wishlist product titles, and Torob feed text use the resolved language.
+- `OrderItem.title` is a catalog snapshot captured at checkout and is not re-resolved by the `lang` query parameter.
+- Content that is not part of the translation model scope (MetaTag, Audio, CustomerGallery, FooterBadge, and Gateway) is returned as stored and is language-neutral.
 
 ### Cache behavior
 
@@ -244,7 +246,7 @@ erDiagram
 | Torob | `POST /api/torob_api/v3/products` |
 | Site | `GET /core/footer-badges/` |
 
-All localized read endpoints accept `?lang=fa|en|ru|ar` (default `fa`). Product/category/collection responses keep the same flat `title`/`short_description`/`description` fields resolved for the requested language; blog responses include `language`.
+All localized read endpoints accept `?lang=fa|en|ru|ar` (default `fa`, unsupported values return `400`). Product/category/collection responses keep the same flat `title`/`short_description`/`description` fields resolved for the requested language; blog responses include `language`. The `ContentLanguageAutoSchema` injects and documents this parameter for every view using `ContentLanguageMixin`. Bot product creation accepts optional `translations` keyed by language code alongside default-language flat fields.
 
 ### DRF configuration and permissions
 
@@ -252,7 +254,7 @@ Global DRF defaults:
 
 - Authentication: `rest_framework.authentication.SessionAuthentication`.
 - Permission: `IsAuthenticated`.
-- Schema: `drf_spectacular.openapi.AutoSchema`.
+- Schema: `apps.core.schema.ContentLanguageAutoSchema` (extends `drf_spectacular.openapi.AutoSchema`).
 - Pagination: `PageNumberPagination`, page size 10, overridden to 20 on most list endpoints with `page_size` up to 100.
 - Throttle rates: `otp_request=3/min`, `otp_resend=1/min`, `otp_request_ip=10/min`; throttle classes are applied per view.
 
@@ -268,7 +270,7 @@ Most public catalog, blog, gallery, SEO, cart, and callback views explicitly set
 - Bot token comparison uses `secrets.compare_digest`.
 - Torob feed errors return 403 for a missing/invalid token and 400 for malformed request bodies.
 - Payment callback endpoints never return JSON; they redirect to the frontend result page with `status=success`, `failed`, or `error`.
-- The OpenAPI schema exposes its own upload/schema routes; multiple APIViews lack explicit serializer classes and appear as warnings in `manage.py check --deploy`.
+- The OpenAPI schema exposes its own upload/schema routes and is validated cleanly with `manage.py spectacular --validate --fail-on-warn` (`taskfile.yml` `schema-check`).
 
 ## 6. Authentication and authorization
 

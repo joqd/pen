@@ -366,7 +366,7 @@ REST_FRAMEWORK = {
     'DEFAULT_PERMISSION_CLASSES': [
         'rest_framework.permissions.IsAuthenticated',
     ],
-    'DEFAULT_SCHEMA_CLASS': 'drf_spectacular.openapi.AutoSchema',
+    'DEFAULT_SCHEMA_CLASS': 'apps.core.schema.ContentLanguageAutoSchema',
     'DEFAULT_PAGINATION_CLASS': 'rest_framework.pagination.PageNumberPagination',
     'PAGE_SIZE': 10,
     'DEFAULT_THROTTLE_CLASSES': [],
@@ -384,6 +384,13 @@ SPECTACULAR_SETTINGS = {
     'TITLE': 'PEN API',
     'VERSION': '1.0.0',
     'DESCRIPTION': 'Backend API powering online stores.',
+    'ENUM_NAME_OVERRIDES': {
+        'ProductStatusEnum': 'apps.catalog.models.product_model.ProductStatus',
+        'ReviewStatusEnum': 'apps.catalog.models.review_model.ReviewStatus',
+        'PostStatusEnum': 'apps.blog.models.post_model.Post.Status',
+        'OrderStatusEnum': 'apps.orders.models.order_model.Order.Status',
+        'PaymentStatusEnum': 'apps.orders.models.transaction_model.PaymentTransaction.Status',
+    },
 }
 
 PARSPACK_BUCKET_NAME = os.environ.get('PARSPACK_BUCKET_NAME')
