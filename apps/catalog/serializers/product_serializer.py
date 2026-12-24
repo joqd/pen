@@ -33,10 +33,33 @@ class ProductVariantSizeSerializer(serializers.ModelSerializer):
 class ProductVariantSerializer(serializers.ModelSerializer):
     size_name = serializers.CharField(source='size.name', read_only=True)
     size = ProductVariantSizeSerializer(read_only=True)
+    price_usd = serializers.DecimalField(
+        source='base_price_usd',
+        max_digits=10,
+        decimal_places=2,
+        read_only=True,
+    )
+    compare_price_usd = serializers.DecimalField(
+        max_digits=10,
+        decimal_places=2,
+        read_only=True,
+        allow_null=True,
+    )
 
     class Meta:
         model = ProductVariant
-        fields = ['id', 'sku', 'size', 'size_name', 'price', 'compare_price', 'stock', 'is_active']
+        fields = [
+            'id',
+            'sku',
+            'size',
+            'size_name',
+            'price',
+            'compare_price',
+            'price_usd',
+            'compare_price_usd',
+            'stock',
+            'is_active',
+        ]
         read_only_fields = fields
 
 

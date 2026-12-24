@@ -21,6 +21,19 @@ class CartItemSerializer(serializers.ModelSerializer):
     available_stock = serializers.SerializerMethodField()
     size = serializers.CharField(source='variant.size.label', read_only=True)
     price = serializers.IntegerField(source='variant.price', read_only=True)
+    price_usd = serializers.DecimalField(
+        source='variant.base_price_usd',
+        max_digits=10,
+        decimal_places=2,
+        read_only=True,
+    )
+    compare_price_usd = serializers.DecimalField(
+        source='variant.compare_price_usd',
+        max_digits=10,
+        decimal_places=2,
+        read_only=True,
+        allow_null=True,
+    )
 
     class Meta:
         model = CartItem
@@ -35,6 +48,8 @@ class CartItemSerializer(serializers.ModelSerializer):
             'size',
             'price',
             'compare_price',
+            'price_usd',
+            'compare_price_usd',
         )
 
     def get_product_title(self, obj) -> str:
