@@ -277,11 +277,6 @@ UNFOLD = {
                         'link': reverse_lazy('admin:catalog_product_changelist'),
                     },
                     {
-                        'title': _('collections'),
-                        'icon': 'category',
-                        'link': reverse_lazy('admin:catalog_collection_changelist'),
-                    },
-                    {
                         'title': _('categories'),
                         'icon': 'label',
                         'link': reverse_lazy('admin:catalog_category_changelist'),

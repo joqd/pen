@@ -60,7 +60,6 @@ class PostAdmin(ModelAdmin):
         'language',
         # 'author',
         'category',
-        'collections_list',
         'featured',
         'status_badge',
         'published_at',
@@ -69,7 +68,7 @@ class PostAdmin(ModelAdmin):
     list_filter = ('status', 'language', 'category', 'featured', 'created_at')
     list_filter_submit = True
     search_fields = ('title', 'content', 'excerpt')
-    autocomplete_fields = ('author', 'category', 'collections')
+    autocomplete_fields = ('author', 'category')
     date_hierarchy = 'published_at'
     ordering = ('-created_at',)
     readonly_fields = ('created_at', 'updated_at', 'view_count')
@@ -84,7 +83,7 @@ class PostAdmin(ModelAdmin):
         (
             _('main content'),
             {
-                'fields': ('title', 'slug', 'language', 'author', 'category', 'collections', 'featured'),
+                'fields': ('title', 'slug', 'language', 'author', 'category', 'featured'),
             },
         ),
         (
@@ -131,10 +130,3 @@ class PostAdmin(ModelAdmin):
 
     class Media:
         css = {'all': ('admin/css/custom.css',)}
-
-    def get_queryset(self, request):
-        return super().get_queryset(request).prefetch_related('collections__translations')
-
-    @admin.display(description=_('collections list'))
-    def collections_list(self, obj):
-        return ', '.join(collection.title for collection in obj.collections.all())
