@@ -107,7 +107,6 @@ class ProductAdminForm(TranslatableContentForm):
         fields = [
             'slug',
             'category',
-            'collections',
             'status',
             'featured',
             'published_at',
@@ -125,10 +124,7 @@ class ProductAdmin(ModelAdmin):
         ProductMetaTagInline,
     )
 
-    autocomplete_fields = (
-        'category',
-        'collections',
-    )
+    autocomplete_fields = ('category',)
 
     search_fields = (
         'translations__title',
@@ -141,7 +137,6 @@ class ProductAdmin(ModelAdmin):
         'status',
         'featured',
         'category',
-        'collections',
     )
 
     list_display = (
@@ -155,8 +150,6 @@ class ProductAdmin(ModelAdmin):
         'updated_at',
     )
 
-    filter_horizontal = ('collections',)
-
     readonly_fields = (
         'created_at',
         'updated_at',
@@ -164,13 +157,12 @@ class ProductAdmin(ModelAdmin):
 
     fieldsets = (
         (
-            _('General'),
+            'اسلاگ و دسته‌بندی',
             {
                 'classes': ('tab',),
                 'fields': (
                     'slug',
                     'category',
-                    'collections',
                 ),
             },
         ),
