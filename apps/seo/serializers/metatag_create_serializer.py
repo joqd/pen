@@ -12,6 +12,7 @@ TARGET_FIELDS = ('product', 'category', 'collection', 'post')
 class MetaTagTranslationInputSerializer(serializers.Serializer):
     title = serializers.CharField(max_length=60, required=False, allow_blank=True)
     description = serializers.CharField(max_length=160, required=False, allow_blank=True)
+    canonical_url = serializers.URLField(max_length=200, required=False, allow_blank=True)
     og_title = serializers.CharField(max_length=95, required=False, allow_blank=True)
     og_description = serializers.CharField(max_length=200, required=False, allow_blank=True)
 
@@ -19,6 +20,7 @@ class MetaTagTranslationInputSerializer(serializers.Serializer):
 class MetaTagCreateSerializer(serializers.ModelSerializer):
     title = serializers.CharField(max_length=60, required=False, allow_blank=True)
     description = serializers.CharField(max_length=160, required=False, allow_blank=True)
+    canonical_url = serializers.URLField(max_length=200, required=False, allow_blank=True)
     og_title = serializers.CharField(max_length=95, required=False, allow_blank=True)
     og_description = serializers.CharField(max_length=200, required=False, allow_blank=True)
     translations = serializers.DictField(
@@ -27,8 +29,8 @@ class MetaTagCreateSerializer(serializers.ModelSerializer):
         write_only=True,
         help_text=(
             'Optional translations keyed by content language code (e.g. {"en": {"title": "...", '
-            '"description": "...", "og_title": "...", "og_description": "..."}}). Top-level fields '
-            'are written as the default content language.'
+            '"description": "...", "canonical_url": "...", "og_title": "...", "og_description": "..."}}). '
+            'Top-level fields are written as the default content language.'
         ),
     )
 
@@ -39,10 +41,10 @@ class MetaTagCreateSerializer(serializers.ModelSerializer):
             *TARGET_FIELDS,
             'title',
             'description',
+            'canonical_url',
             'og_title',
             'og_description',
             'translations',
-            'canonical_url',
             'is_indexable',
             'og_image',
             'twitter_card',

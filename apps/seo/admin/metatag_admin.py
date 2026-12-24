@@ -7,16 +7,18 @@ from apps.core.languages import get_content_language_codes, get_default_language
 
 from ..models.metatag_model import MetaTag
 
-META_TRANSLATION_FIELDS = ('title', 'description', 'og_title', 'og_description')
+META_TRANSLATION_FIELDS = ('title', 'description', 'canonical_url', 'og_title', 'og_description')
 META_FIELD_MAX_LENGTHS = {
     'title': 60,
     'description': 160,
+    'canonical_url': 200,
     'og_title': 95,
     'og_description': 200,
 }
 META_FIELD_LABELS = {
     'title': 'عنوان',
     'description': 'توضیحات',
+    'canonical_url': 'لینک کنونیکال',
     'og_title': 'عنوان Open Graph',
     'og_description': 'توضیحات Open Graph',
 }
@@ -35,7 +37,8 @@ def _meta_field(field: str, language: str):
         if field in ('description', 'og_description')
         else UnfoldAdminTextInputWidget()
     )
-    return forms.CharField(
+    field_class = forms.URLField if field == 'canonical_url' else forms.CharField
+    return field_class(
         label=label,
         max_length=META_FIELD_MAX_LENGTHS[field],
         required=False,
@@ -50,24 +53,28 @@ def _translation_fields(language: str) -> tuple[str, ...]:
 class MetaTagAdminForm(forms.ModelForm):
     title_fa = _meta_field('title', 'fa')
     description_fa = _meta_field('description', 'fa')
+    canonical_url_fa = _meta_field('canonical_url', 'fa')
     og_title_fa = _meta_field('og_title', 'fa')
     og_description_fa = _meta_field('og_description', 'fa')
     title_en = _meta_field('title', 'en')
     description_en = _meta_field('description', 'en')
+    canonical_url_en = _meta_field('canonical_url', 'en')
     og_title_en = _meta_field('og_title', 'en')
     og_description_en = _meta_field('og_description', 'en')
     title_ru = _meta_field('title', 'ru')
     description_ru = _meta_field('description', 'ru')
+    canonical_url_ru = _meta_field('canonical_url', 'ru')
     og_title_ru = _meta_field('og_title', 'ru')
     og_description_ru = _meta_field('og_description', 'ru')
     title_ar = _meta_field('title', 'ar')
     description_ar = _meta_field('description', 'ar')
+    canonical_url_ar = _meta_field('canonical_url', 'ar')
     og_title_ar = _meta_field('og_title', 'ar')
     og_description_ar = _meta_field('og_description', 'ar')
 
     class Meta:
         model = MetaTag
-        fields = ('canonical_url', 'is_indexable', 'og_image', 'twitter_card')
+        fields = ('is_indexable', 'og_image', 'twitter_card')
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
@@ -117,7 +124,7 @@ class BaseMetaTagInline(StackedInline):
         (
             _('General'),
             {
-                'fields': ('canonical_url', 'is_indexable', 'og_image', 'twitter_card'),
+                'fields': ('is_indexable', 'og_image', 'twitter_card'),
                 'classes': ('tab',),
             },
         ),

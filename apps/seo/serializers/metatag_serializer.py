@@ -8,6 +8,7 @@ from ..models.metatag_model import MetaTag
 class MetaTagSerializer(serializers.ModelSerializer):
     title = serializers.SerializerMethodField()
     description = serializers.SerializerMethodField()
+    canonical_url = serializers.SerializerMethodField()
     og_title = serializers.SerializerMethodField()
     og_description = serializers.SerializerMethodField()
 
@@ -33,6 +34,9 @@ class MetaTagSerializer(serializers.ModelSerializer):
 
     def get_description(self, obj) -> str:
         return obj.localized('description', self._language())
+
+    def get_canonical_url(self, obj) -> str:
+        return obj.localized('canonical_url', self._language())
 
     def get_og_title(self, obj) -> str:
         return obj.localized('og_title', self._language())

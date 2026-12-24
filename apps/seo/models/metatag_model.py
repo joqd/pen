@@ -5,7 +5,7 @@ from django.utils.translation import gettext_lazy as _
 
 from apps.core.languages import get_content_language_codes, get_default_language
 
-META_TAG_TRANSLATION_FIELDS = ('title', 'description', 'og_title', 'og_description')
+META_TAG_TRANSLATION_FIELDS = ('title', 'description', 'canonical_url', 'og_title', 'og_description')
 
 
 class MetaTag(models.Model):
@@ -46,7 +46,6 @@ class MetaTag(models.Model):
         verbose_name=_('post'),
     )
 
-    canonical_url = models.URLField(_('canonical url'), blank=True)
     is_indexable = models.BooleanField(_('is indexable'), default=True)
     og_image = models.ImageField(_('og image'), upload_to='seo/og/', blank=True, null=True)
     twitter_card = models.CharField(
@@ -117,6 +116,7 @@ class MetaTagTranslation(models.Model):
     language = models.CharField(_('language'), max_length=10, choices=settings.CONTENT_LANGUAGES)
     title = models.CharField(_('title'), max_length=60, blank=True)
     description = models.CharField(_('description'), max_length=160, blank=True)
+    canonical_url = models.URLField(_('canonical url'), blank=True)
     og_title = models.CharField(_('og title'), max_length=95, blank=True)
     og_description = models.CharField(_('og description'), max_length=200, blank=True)
 
