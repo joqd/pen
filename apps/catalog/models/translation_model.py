@@ -2,7 +2,7 @@ from django.conf import settings
 from django.db import models
 from django.utils.translation import gettext_lazy as _
 
-from apps.core.languages import get_content_language_codes, get_default_language
+from apps.core.languages import get_content_language_codes, get_default_language, get_language_fallback_order
 
 
 class TranslatableContentMixin:
@@ -16,11 +16,13 @@ class TranslatableContentMixin:
         return selected, default
 
     def localized(self, field, language=None) -> str:
-        selected, default = self.get_translation(language)
-        value = getattr(selected, field, '') if selected else ''
-        if value:
-            return value
-        return getattr(default, field, '') if default else ''
+        translations = {translation.language: translation for translation in self.translations.all()}
+        for code in get_language_fallback_order(language):
+            translation = translations.get(code)
+            value = getattr(translation, field, '') if translation else ''
+            if value:
+                return value
+        return ''
 
     @property
     def title(self) -> str:
