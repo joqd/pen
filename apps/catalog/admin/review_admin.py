@@ -12,7 +12,7 @@ class ReviewAdmin(ModelAdmin):
     list_display = (
         'id',
         'display_user',
-        'display_product',
+        'display_target',
         'display_rating',
         'display_status',
         'created_at',
@@ -26,10 +26,12 @@ class ReviewAdmin(ModelAdmin):
         'user__phone',
         'product__translations__title',
         'product__slug',
+        'post__title',
+        'post__slug',
     )
-    search_help_text = _('Search by comment text, contact number, product slug or product title')
+    search_help_text = _('Search by comment text, contact number, product/post slug or title')
 
-    autocomplete_fields = ('user', 'product')
+    autocomplete_fields = ('user', 'product', 'post')
     date_hierarchy = 'created_at'
     ordering = ('-created_at',)
     list_per_page = 25
@@ -40,7 +42,7 @@ class ReviewAdmin(ModelAdmin):
         (
             _('general'),
             {
-                'fields': ('user', 'product'),
+                'fields': ('user', 'product', 'post'),
             },
         ),
         (
@@ -68,9 +70,13 @@ class ReviewAdmin(ModelAdmin):
     def display_user(self, obj: Review) -> str:
         return obj.user.full_name or obj.user.phone
 
-    @display(description=_('product'))
-    def display_product(self, obj: Review) -> str:
-        return obj.product.title
+    @display(description=_('target'))
+    def display_target(self, obj: Review) -> str:
+        if obj.product_id:
+            return f'{_("product")}: {obj.product.title}'
+        if obj.post_id:
+            return f'{_("post")}: {obj.post.title}'
+        return '-'
 
     @display(description=_('rating'))
     def display_rating(self, obj: Review) -> str:
@@ -116,4 +122,4 @@ class ReviewAdmin(ModelAdmin):
         )
 
     def get_queryset(self, request):
-        return super().get_queryset(request).select_related('user', 'product')
+        return super().get_queryset(request).select_related('user', 'product', 'post')

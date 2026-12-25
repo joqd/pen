@@ -12,7 +12,7 @@ The repository contains only the backend. The frontend is a separate application
 - Checkout with stock reservation, order expiry, editable pending orders, and order history keyed by public order tokens.
 - Payment gateway adapters for Zarinpal, Zibal, Aqaye Pardakht, Digipay, and TorobPay.
 - USD-denominated variant pricing converted to local currency using the latest USD exchange rate.
-- Blog with Markdown rendering and HTML sanitization, customer gallery, SEO meta tags, JSON-LD schemas, and sitemap endpoints.
+- Blog with Markdown rendering and HTML sanitization, moderated post reviews, customer gallery, SEO meta tags, JSON-LD schemas, and sitemap endpoints.
 - A Torob product-feed endpoint, plus bot-token-protected product, post, size, and meta-tag ingestion endpoints.
 - Local or S3-compatible media storage, WhiteNoise static serving, Celery workers with Redis, and an Unfold-based admin.
 

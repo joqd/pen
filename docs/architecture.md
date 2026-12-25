@@ -171,6 +171,7 @@ erDiagram
     Category ||--o{ Post : classifies
     Collection }o--o{ Post : groups
     Post ||--o{ PostMedia : has
+    Post ||--o{ Review : receives
 
     Product ||--o| MetaTag : has
     Category ||--o| MetaTag : has
@@ -188,7 +189,7 @@ erDiagram
 - **Product:** slug-unique, has status `draft`/`active`/`archived`, optional category, many collections, featured flag, and `published_at`. Text fields live in `ProductTranslation` rows unique per `(product, language)`.
 - **ProductVariant:** slug-free, SKU-unique, belongs to a product and a protected size. Stock is split into `stock` and `reserved_stock`; `available_stock = stock - reserved_stock`. Unique per `(product, size)`. Prices are stored in USD (`base_price_usd`, optional `compare_price_usd`), with a database check that compare price is not below base price when present.
 - **ProductImage:** variants of media kind `gallery`, `size_chart`, `fabric_guide`, or `design`. One primary image per product is enforced conditionally.
-- **Review:** one review per `(user, product)`, rating 1–5, moderation status `pending`/`approved`/`rejected`.
+- **Review:** targets exactly one of a product or a blog post, enforced by a check constraint. One review per `(user, product)` and per `(user, post)`, rating 1–5, moderation status `pending`/`approved`/`rejected`.
 - **Audio:** one-to-one with a product; audio file extension is restricted to `mp3`, `wav`, `ogg`, or `m4a`.
 - **Cart:** one-to-one with a user when authenticated, UUID `token` for guest carts, and optional `converted_at` metadata. A cart is not single-use.
 - **CartItem:** unique per `(cart, variant)`, quantity at least 1.
@@ -233,7 +234,7 @@ erDiagram
 | Products | `GET /api/products/`, `GET /api/products/{slug}/`, `GET /api/products/{slug}/reviews/` |
 | Categories | `GET /api/categories/`, `GET /api/categories/{slug}/` |
 | Collections | `GET /api/collections/`, `GET /api/collections/{slug}/` |
-| Reviews | `GET/POST /api/reviews/`, `GET/PUT/PATCH/DELETE /api/reviews/{id}/` |
+| Reviews | `GET/POST /api/reviews/` (filters: `?product=<slug>`, `?post=<slug>`, `?user=<id>`), `GET/PUT/PATCH/DELETE /api/reviews/{id}/` |
 | Audio | `GET /api/audios/`, `GET /api/audios/random/`, `GET /api/audios/{pk}/next/`, `GET /api/audios/{pk}/previous/` |
 | Cart | `GET /api/cart/`, `POST /api/cart/items/`, `PATCH/DELETE /api/cart/items/{sku}/` |
 | Wishlist | `GET /api/wishlist/`, `POST /api/wishlist/items/`, `DELETE /api/wishlist/items/{slug}/` |
@@ -320,7 +321,7 @@ Details:
 - Address access is filtered to `request.user`.
 - Orders are always looked up by `token` **and** `user=request.user`; the UUID is a public identifier but not an authorization boundary by itself.
 - Carts are resolved from the session user or the guest `cart_token` cookie.
-- Reviews are publicly readable with approved-only filtering, except that authenticated users also see their own pending/rejected reviews and staff see all. Only the author or staff can modify or delete a review.
+- Reviews are publicly readable with approved-only filtering, except that authenticated users also see their own pending/rejected reviews and staff see all. Only the author or staff can modify or delete a review. The same visibility rules apply when filtering reviews by user or post.
 - Product detail exposes `is_in_wishlist` for the authenticated user.
 - Admin access requires `is_staff`/`is_superuser`.
 
@@ -362,9 +363,9 @@ Consequences:
 ### Reviews
 
 - Creating or updating a review sets its status back to `pending`.
-- A user may have only one review per product.
-- Public product lists and detail pages only count approved reviews.
-- The product `reviews` action filters approved reviews for anonymous users, approved plus own reviews for authenticated users, and all reviews for staff.
+- A review targets exactly one of a product or a blog post. A user may have only one review per product and one review per post.
+- Product reviews keep the existing product behavior; post reviews are accepted only for published posts with `allow_comments=True`.
+- `GET /api/reviews/` accepts `product`, `post`, and `user` query filters. The product `reviews` action filters approved reviews for anonymous users, approved plus own reviews for authenticated users, and all reviews for staff; the main reviews endpoint applies the same visibility rules.
 - Admin actions approve or reject reviews in bulk.
 
 ### Media kinds and audio
