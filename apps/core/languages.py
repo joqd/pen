@@ -14,14 +14,6 @@ def get_language_label(language: str) -> str:
     return dict(settings.CONTENT_LANGUAGES).get(language, language)
 
 
-def get_language_fallback_order(language=None) -> list[str]:
-    order = []
-    for code in (language or get_default_language(), get_default_language(), *get_content_language_codes()):
-        if code and code not in order:
-            order.append(code)
-    return order
-
-
 def get_request_language(request) -> str:
     language = request.query_params.get('lang') or request.GET.get('lang') if request else None
     if not language:

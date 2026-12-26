@@ -3,7 +3,7 @@ from django.core.exceptions import ValidationError
 from django.db import models
 from django.utils.translation import gettext_lazy as _
 
-from apps.core.languages import get_content_language_codes, get_default_language, get_language_fallback_order
+from apps.core.languages import get_content_language_codes, get_default_language
 
 META_TAG_TRANSLATION_FIELDS = ('title', 'description', 'canonical_url', 'og_title', 'og_description')
 
@@ -88,18 +88,18 @@ class MetaTag(models.Model):
         return selected, default
 
     def localized(self, field: str, language=None) -> str:
-        translations = {translation.language: translation for translation in self.translations.all()}
+        language = language or get_default_language()
+        translation = next(
+            (translation for translation in self.translations.all() if translation.language == language),
+            None,
+        )
+        if not translation:
+            return ''
         base_field = {'og_title': 'title', 'og_description': 'description'}.get(field)
-        for code in get_language_fallback_order(language):
-            translation = translations.get(code)
-            if not translation:
-                continue
-            value = getattr(translation, field, '') or ''
-            if not value and base_field:
-                value = getattr(translation, base_field, '') or ''
-            if value:
-                return value
-        return ''
+        value = getattr(translation, field, '') or ''
+        if not value and base_field:
+            value = getattr(translation, base_field, '') or ''
+        return value
 
     def __str__(self):
         target = self.product or self.category or self.collection or self.post

@@ -11,8 +11,15 @@ from rest_framework.response import Response
 from apps.core.api import ContentLanguageMixin
 
 from ..filters import AliasingOrderingFilter
-from ..localization import annotate_localized_text
-from ..models import Product, ProductTranslation, Review, ReviewStatus
+from ..localization import annotate_localized_text, filter_translated_content
+from ..models import (
+    Collection,
+    CollectionTranslation,
+    Product,
+    ProductTranslation,
+    Review,
+    ReviewStatus,
+)
 from ..models.product_model import ProductImage, ProductVariant
 from ..serializers import (
     ProductDetailSerializer,
@@ -111,12 +118,19 @@ class ProductViewSet(ContentLanguageMixin, viewsets.ReadOnlyModelViewSet):
         # out of stock, and those should still be pushed to the end of the
         # list (see ordering_priority_fields below).
         in_stock_variants_qs = active_variants_qs.filter(stock__gt=0)
+        language = self.get_content_language()
+        collections = filter_translated_content(
+            Collection.objects.all(),
+            CollectionTranslation,
+            'collection',
+            language,
+        ).prefetch_related('translations')
 
         queryset = (
             Product.objects.select_related('category')
             .prefetch_related(
                 'translations',
-                'collections__translations',
+                Prefetch('collections', queryset=collections),
                 Prefetch(
                     'variants',
                     queryset=ProductVariant.objects.filter(is_active=True).select_related('size'),
@@ -149,11 +163,10 @@ class ProductViewSet(ContentLanguageMixin, viewsets.ReadOnlyModelViewSet):
                 'category__parent',
                 'category__parent__translations',
             )
-        language = self.get_content_language()
         queryset = annotate_localized_text(
             queryset, ProductTranslation, 'product', 'title', 'localized_title', language
         )
-        return annotate_localized_text(
+        queryset = annotate_localized_text(
             queryset,
             ProductTranslation,
             'product',
@@ -161,6 +174,7 @@ class ProductViewSet(ContentLanguageMixin, viewsets.ReadOnlyModelViewSet):
             'localized_short_description',
             language,
         )
+        return filter_translated_content(queryset, ProductTranslation, 'product', language)
 
     @extend_schema(
         tags=['Products'],

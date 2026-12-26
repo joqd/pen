@@ -79,14 +79,14 @@ Locale of the Django interface is fixed to Persian (`fa-ir`) with `Asia/Tehran` 
 Customer-facing content languages are configured separately from Django's UI locale:
 
 - `CONTENT_LANGUAGES` defines `fa` (Persian), `en` (English), `ru` (Russian), and `ar` (Arabic).
-- `DEFAULT_CONTENT_LANGUAGE` is `fa`; it is also the fallback when a translation is missing.
+- `DEFAULT_CONTENT_LANGUAGE` is `fa`, used when `?lang=` is omitted.
 - Read APIs select the content language with the explicit `lang` query parameter, e.g. `?lang=en`. Missing `lang` defaults to `fa`; an unsupported value returns `400`.
 - Products, categories, and collections store their `title`, `short_description`, and `description` in per-language translation tables (`ProductTranslation`, `CategoryTranslation`, `CollectionTranslation`). Language-neutral fields such as `slug`, prices, images, relations, and publication flags remain on the base model.
-- Translated text falls back per field to the default language when the requested language or field is empty.
+- Localized text is resolved strictly in the requested language; there is no fallback to another language when a translation or field is missing. Product, category, and collection list/detail endpoints only return objects that have a non-empty title translation in the requested language, and category detail nested products follow the same rule.
 - Blog posts are single-language: `Post.language` stores the post's own language, and the public post endpoints filter by the requested `lang` (a post is not returned outside its language). Blog sitemap, post category labels, and related products follow the requested language.
-- Review nested product titles, JSON-LD, breadcrumbs, cart/wishlist product titles, and Torob feed text use the resolved language.
+- Review nested product titles, JSON-LD, breadcrumbs, cart/wishlist product titles, MetaTag translations, and Torob feed text use the resolved requested language.
 - `OrderItem.title` is a catalog snapshot captured at checkout and is not re-resolved by the `lang` query parameter.
-- Content that is not part of the translation model scope (MetaTag, Audio, CustomerGallery, FooterBadge, and Gateway) is returned as stored and is language-neutral.
+- Content that is not part of the translation model scope (Audio, CustomerGallery, FooterBadge, and Gateway) is returned as stored and is language-neutral.
 
 ### Cache behavior
 
@@ -247,7 +247,7 @@ erDiagram
 | Torob | `POST /api/torob_api/v3/products` |
 | Site | `GET /core/footer-badges/` |
 
-All localized read endpoints accept `?lang=fa|en|ru|ar` (default `fa`, unsupported values return `400`). Product/category/collection responses keep the same flat `title`/`short_description`/`description` fields resolved for the requested language; blog responses include `language`. The `ContentLanguageAutoSchema` injects and documents this parameter for every view using `ContentLanguageMixin`. Bot product creation accepts optional `translations` keyed by language code alongside default-language flat fields.
+All localized read endpoints accept `?lang=fa|en|ru|ar` (default `fa`, unsupported values return `400`). Localized fields are returned only in the requested language; no cross-language fallback is applied, and product/category/collection listings exclude items without a translation title in that language. Product/category/collection responses keep the same flat `title`/`short_description`/`description` fields resolved for the requested language; blog responses include `language`. The `ContentLanguageAutoSchema` injects and documents this parameter for every view using `ContentLanguageMixin`. Bot product creation accepts optional `translations` keyed by language code alongside default-language flat fields.
 
 ### DRF configuration and permissions
 

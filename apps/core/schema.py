@@ -34,7 +34,9 @@ class ContentLanguageAutoSchema(AutoSchema):
                 description=(
                     'Content language used to resolve localized text fields. '
                     f'Defaults to `{default}` when omitted. Allowed values: {", ".join(codes)}. '
-                    'An unsupported value returns HTTP 400.'
+                    'An unsupported value returns HTTP 400. Localized content never falls back '
+                    'to another language; catalog listings only include items that have a '
+                    'translation in the requested language.'
                 ),
             ),
         ]

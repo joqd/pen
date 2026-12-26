@@ -1,15 +1,21 @@
-from django.db.models import OuterRef, Subquery, Value
+from django.db.models import Exists, OuterRef, Subquery, Value
 from django.db.models.functions import Coalesce, NullIf
 
-from apps.core.languages import get_language_fallback_order
+from apps.core.languages import get_default_language
 
 
 def annotate_localized_text(queryset, translation_model, foreign_key, field, alias, language):
-    expressions = []
-    for code in get_language_fallback_order(language):
-        translation = translation_model.objects.filter(
-            **{foreign_key: OuterRef('pk'), 'language': code}
-        ).values(field)[:1]
-        expressions.append(NullIf(Subquery(translation), Value('')))
-    expression = Coalesce(*expressions, Value(''))
+    language = language or get_default_language()
+    translation = translation_model.objects.filter(
+        **{foreign_key: OuterRef('pk'), 'language': language}
+    ).values(field)[:1]
+    expression = Coalesce(NullIf(Subquery(translation), Value('')), Value(''))
     return queryset.annotate(**{alias: expression})
+
+
+def filter_translated_content(queryset, translation_model, foreign_key, language):
+    language = language or get_default_language()
+    translations = translation_model.objects.filter(
+        **{foreign_key: OuterRef('pk'), 'language': language}
+    ).exclude(title='')
+    return queryset.filter(Exists(translations))

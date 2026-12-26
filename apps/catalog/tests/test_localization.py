@@ -54,7 +54,7 @@ class CatalogLocalizationTests(TestCase):
         )
         self.client = APIClient()
 
-    def test_requested_language_and_field_fallback(self):
+    def test_requested_language_does_not_fall_back_to_another_language(self):
         response = self.client.get('/api/products/?lang=en', HTTP_HOST='localhost')
 
         self.assertEqual(response.status_code, 200)
@@ -64,9 +64,65 @@ class CatalogLocalizationTests(TestCase):
         self.assertEqual(item['collections_list'], ['Summer'])
 
         response = self.client.get('/api/products/?lang=ru', HTTP_HOST='localhost')
-        item = response.json()['results'][0]
-        self.assertEqual(item['title'], 'پیراهن کتان')
-        self.assertEqual(item['short_description'], 'کوتاه فارسی')
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.json()['results'], [])
+
+        response = self.client.get(f'/api/products/{self.product.slug}/?lang=ru', HTTP_HOST='localhost')
+        self.assertEqual(response.status_code, 404)
+
+        response = self.client.get('/api/categories/?lang=ru', HTTP_HOST='localhost')
+        self.assertEqual(response.json()['results'], [])
+
+        response = self.client.get('/api/collections/?lang=ru', HTTP_HOST='localhost')
+        self.assertEqual(response.json()['results'], [])
+        self.assertEqual(self.product.localized('title', 'ru'), '')
+
+    def test_products_without_requested_language_are_excluded(self):
+        arabic_product = Product.objects.create(
+            slug='arabic-coffee',
+            category=self.category,
+            status=ProductStatus.ACTIVE,
+        )
+        ProductTranslation.objects.create(
+            product=arabic_product,
+            language='ar',
+            title='قهوة عربية',
+            short_description='وصف عربي',
+        )
+
+        response = self.client.get('/api/products/?lang=fa', HTTP_HOST='localhost')
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual([item['slug'] for item in response.json()['results']], [self.product.slug])
+
+        response = self.client.get('/api/products/?lang=ar', HTTP_HOST='localhost')
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual([item['slug'] for item in response.json()['results']], [arabic_product.slug])
+        self.assertEqual(response.json()['results'][0]['title'], 'قهوة عربية')
+
+        response = self.client.get(f'/api/products/{arabic_product.slug}/?lang=fa', HTTP_HOST='localhost')
+        self.assertEqual(response.status_code, 404)
+
+        response = self.client.get(f'/api/products/{self.product.slug}/?lang=ar', HTTP_HOST='localhost')
+        self.assertEqual(response.status_code, 404)
+
+    def test_category_detail_products_respect_requested_language(self):
+        arabic_product = Product.objects.create(
+            slug='arabic-coffee',
+            category=self.category,
+            status=ProductStatus.ACTIVE,
+        )
+        ProductTranslation.objects.create(
+            product=arabic_product,
+            language='ar',
+            title='قهوة عربية',
+        )
+
+        response = self.client.get(f'/api/categories/{self.category.slug}/?lang=fa', HTTP_HOST='localhost')
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual([item['slug'] for item in response.json()['products']], [self.product.slug])
+
+        response = self.client.get(f'/api/categories/{self.category.slug}/?lang=ar', HTTP_HOST='localhost')
+        self.assertEqual(response.status_code, 404)
 
     def test_invalid_language_is_rejected(self):
         response = self.client.get('/api/products/?lang=de', HTTP_HOST='localhost')
